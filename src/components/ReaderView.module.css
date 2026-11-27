@@ -1,0 +1,77 @@
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 32px;
+}
+
+.pinyinControl {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.controlLabel {
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.text {
+  max-width: 30em;
+  margin: 0 auto;
+  color: var(--text);
+  font-family: var(--serif-zh);
+  font-size: 22px;
+  line-height: 2.1;
+}
+
+.text p {
+  margin: 0 0 1.2em;
+  text-indent: 2em;
+}
+
+.withPanel {
+  padding-bottom: 50vh;
+}
+
+.word {
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.word:hover {
+  background: var(--hover-tint);
+}
+
+.saved {
+  border-bottom: 2px dotted var(--gold);
+}
+
+.selected,
+.selected:hover {
+  border-bottom: 2px solid var(--accent);
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+
+.word rt {
+  padding: 0 0.2em;
+  color: var(--primary);
+  font-family: var(--sans);
+  font-size: 0.55em;
+  letter-spacing: 0;
+  user-select: none;
+}
+
+.selected rt {
+  color: var(--accent);
+}
+
+@media (max-width: 600px) {
+  .text {
+    font-size: 19px;
+  }
+}

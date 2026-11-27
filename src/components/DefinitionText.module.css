@@ -1,0 +1,20 @@
+.reference {
+  white-space: nowrap;
+}
+
+.forms {
+  font-family: var(--serif-zh);
+}
+
+.alt {
+  margin-left: 4px;
+  color: var(--text-muted);
+}
+
+.pinyin {
+  color: var(--primary);
+}
+
+.forms + .pinyin {
+  margin-left: 4px;
+}
