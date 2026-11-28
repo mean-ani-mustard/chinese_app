@@ -79,6 +79,15 @@ export default function App() {
     () => new Set(savedWords.flatMap((saved) => formsOf(saved.word, dictionary))),
     [savedWords, dictionary],
   )
+  const savedReadings = useMemo(
+    () =>
+      new Map(
+        savedWords.flatMap((saved) =>
+          saved.pinyin ? formsOf(saved.word, dictionary).map((form) => [form, saved.pinyin] as [string, string]) : [],
+        ),
+      ),
+    [savedWords, dictionary],
+  )
   const findSaved = (word: string) => savedWords.find((saved) => formsOf(saved.word, dictionary).includes(word))
 
   // --- Texts ---
@@ -164,6 +173,10 @@ export default function App() {
       ),
     )
     setSettings((current) => ({ ...current, lastFolderIds: current.lastFolderIds.filter((other) => other !== id) }))
+  }
+
+  const chooseReading = (word: string, pinyin: string) => {
+    setSavedWords((current) => current.map((saved) => (saved.word === word ? { ...saved, pinyin } : saved)))
   }
 
   const removeSaved = (word: string) => {
@@ -256,6 +269,7 @@ export default function App() {
         paragraphs={paragraphs}
         dictionary={dictionary}
         savedForms={savedForms}
+        savedReadings={savedReadings}
         folders={folders}
         findSaved={findSaved}
         pinyinMode={settings.pinyinMode}
@@ -263,6 +277,7 @@ export default function App() {
         onToggleSaved={toggleSaved}
         onToggleFolder={(word, folderId) => toggleFolder(word, folderId, true)}
         onCreateFolder={(word, name) => createFolderFor(word, name, true)}
+        onChooseReading={chooseReading}
         onEdit={() => setEditingTextId(openText.id)}
         onBack={closeText}
       />

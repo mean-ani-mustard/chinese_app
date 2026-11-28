@@ -21,6 +21,8 @@ export interface SavedWord {
   savedAt: number
   folderIds: string[]
   textId?: string
+  // The reading chosen for words with several, as in CC-CEDICT: "lei4" for 累 in 我累了.
+  pinyin?: string
 }
 
 export interface Settings {

@@ -1,4 +1,4 @@
-import { isProperNoun } from '../dictionary.ts'
+import { distinctReadings } from '../dictionary.ts'
 import { comparisonRow, type PoolWord, type PracticeContext } from './context.ts'
 import type { ToneQuestion } from './types.ts'
 
@@ -26,15 +26,11 @@ export function tonesOf(pinyin: string): number[] | null {
 }
 
 export function toneQuestion(target: PoolWord, ctx: PracticeContext, options: ToneOptions): ToneQuestion | null {
-  // Only words with a single everyday reading, so the answer is never ambiguous.
-  const readings = new Set(
-    ctx.dictionary
-      .lookup(target.word)
-      .filter((entry) => !isProperNoun(entry))
-      .map((entry) => entry.pinyin.toLowerCase()),
-  )
-  if (readings.size !== 1) return null
-  const [reading] = readings
+  // A saved word uses the reading you met it with. Otherwise only words with a single everyday
+  // reading qualify, so the answer is never ambiguous.
+  const readings = distinctReadings(ctx.dictionary.lookup(target.word))
+  const reading = target.reading ?? (readings.length === 1 ? readings[0].pinyin : null)
+  if (!reading) return null
   const tones = tonesOf(reading)
   const syllables = Array.from(target.word)
   if (!tones || tones.length !== syllables.length) return null
@@ -62,6 +58,6 @@ export function toneQuestion(target: PoolWord, ctx: PracticeContext, options: To
     tones,
     speak: options.mode === 'hear' ? target.word : undefined,
     note,
-    comparison: [comparisonRow(target.word, true, ctx.dictionary)],
+    comparison: [comparisonRow(target.word, true, ctx.dictionary, target.entry)],
   }
 }

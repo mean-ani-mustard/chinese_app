@@ -24,7 +24,8 @@ const CHARACTER_CANDIDATE_RANGE = 6
 
 function wordItem(word: string, isAnswer: boolean, target: PoolWord, dictionary: Dictionary): ChoiceItem {
   const shown = isAnswer ? target.word : inScript(word, targetScript(target), dictionary)
-  return { option: { text: shown, chinese: true }, row: { ...comparisonRow(isAnswer ? target.word : word, isAnswer, dictionary), text: shown } }
+  const row = isAnswer ? comparisonRow(target.word, true, dictionary, target.entry) : comparisonRow(word, false, dictionary)
+  return { option: { text: shown, chinese: true }, row: { ...row, text: shown } }
 }
 
 // 发展 vs 发现 vs 发明 (same first character), or 发展 vs 进展 vs 扩展 (same last character).

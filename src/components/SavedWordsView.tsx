@@ -1,7 +1,7 @@
 import { Fragment, useState, type FormEvent } from 'react'
 import DefinitionText from './DefinitionText.tsx'
 import FolderChips from './FolderChips.tsx'
-import { sharedOtherForm, type DictEntry, type Dictionary } from '../lib/dictionary.ts'
+import { entryForReading, sharedOtherForm, type DictEntry, type Dictionary } from '../lib/dictionary.ts'
 import { describeEntry, scriptOf } from '../lib/definitions.ts'
 import { toToneMarks } from '../lib/pinyin.ts'
 import type { Folder, LibraryText, SavedWord } from '../types.ts'
@@ -256,7 +256,7 @@ function SavedWordRow({
   onCreateFolder,
   onRemove,
 }: SavedWordRowProps) {
-  const entry = entries.at(0)
+  const entry = entryForReading(entries, saved.pinyin)
   const other = sharedOtherForm(saved.word, entries)
   const senses = entry ? describeEntry(entry, scriptOf(saved.word, entry)).senses.slice(0, 3) : []
   const savedAt = new Date(saved.savedAt)

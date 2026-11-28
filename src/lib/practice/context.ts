@@ -1,6 +1,6 @@
 import type { CharacterData } from '../characters.ts'
 import { describeEntry, partsToText, scriptOf, type Script } from '../definitions.ts'
-import { isCrossReferenceOnly, isProperNoun, type DictEntry, type Dictionary } from '../dictionary.ts'
+import { entryForReading, isCrossReferenceOnly, isProperNoun, type DictEntry, type Dictionary } from '../dictionary.ts'
 import { toToneMarks } from '../pinyin.ts'
 import type { SavedWord } from '../../types.ts'
 import type { Random } from './random.ts'
@@ -10,6 +10,8 @@ export interface PoolWord {
   word: string
   entry: DictEntry
   sentence?: string
+  // Known for saved words (the reading met in the text); unknown for common words.
+  reading?: string
 }
 
 export interface PracticeContext {
@@ -91,8 +93,9 @@ export function wordIndexes(dictionary: Dictionary): WordIndexes {
 
 export function savedWordPool(savedWords: SavedWord[], dictionary: Dictionary): PoolWord[] {
   return savedWords.flatMap((saved) => {
-    const entry = dictionary.lookup(saved.word)[0]
-    return entry && HAN_ONLY.test(saved.word) ? [{ word: saved.word, entry, sentence: saved.sentence }] : []
+    const entry = entryForReading(dictionary.lookup(saved.word), saved.pinyin)
+    if (!entry || !HAN_ONLY.test(saved.word)) return []
+    return [{ word: saved.word, entry, sentence: saved.sentence, reading: entry.pinyin }]
   })
 }
 
@@ -137,8 +140,12 @@ export function isKnownWord(word: string, ctx: PracticeContext): boolean {
   return Array.from(word).length > 1 || !ctx.characters || ctx.characters.get(word) !== undefined
 }
 
-export function comparisonRow(word: string, isAnswer: boolean, dictionary: Dictionary): ComparisonRow {
-  const entry = dictionary.lookup(word)[0]
+export function comparisonRow(
+  word: string,
+  isAnswer: boolean,
+  dictionary: Dictionary,
+  entry: DictEntry | undefined = dictionary.lookup(word)[0],
+): ComparisonRow {
   return {
     text: word,
     pinyin: entry ? toToneMarks(entry.pinyin) : '',

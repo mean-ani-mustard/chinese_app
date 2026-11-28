@@ -200,9 +200,11 @@ function ToneAnswer({ question, answered, onAnswer }: AnswerProps<ToneQuestion>)
   const [hint, setHint] = useState('')
   const listening = question.speak !== undefined
 
-  // Say the word as soon as a listening question appears.
+  // Say the word as soon as a listening question appears, and stop if the question goes away mid-word.
   useEffect(() => {
-    if (question.speak) speakChinese(question.speak)
+    if (!question.speak) return
+    speakChinese(question.speak)
+    return () => speechSynthesis.cancel()
   }, [question.speak])
 
   const pick = (syllable: number, tone: number) => {

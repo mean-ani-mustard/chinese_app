@@ -23,6 +23,7 @@ interface ReaderViewProps {
   paragraphs: Paragraph[]
   dictionary: Dictionary
   savedForms: ReadonlySet<string>
+  savedReadings: ReadonlyMap<string, string>
   folders: Folder[]
   findSaved: (word: string) => SavedWord | undefined
   pinyinMode: PinyinMode
@@ -30,6 +31,7 @@ interface ReaderViewProps {
   onToggleSaved: (word: string, sentence: string) => void
   onToggleFolder: (savedWord: string, folderId: string) => void
   onCreateFolder: (savedWord: string, name: string) => void
+  onChooseReading: (savedWord: string, pinyin: string) => void
   onEdit: () => void
   onBack: () => void
 }
@@ -39,6 +41,7 @@ export default function ReaderView({
   paragraphs,
   dictionary,
   savedForms,
+  savedReadings,
   folders,
   findSaved,
   pinyinMode,
@@ -46,6 +49,7 @@ export default function ReaderView({
   onToggleSaved,
   onToggleFolder,
   onCreateFolder,
+  onChooseReading,
   onEdit,
   onBack,
 }: ReaderViewProps) {
@@ -160,6 +164,7 @@ export default function ReaderView({
             index={index}
             selectedToken={selected?.paragraph === index ? selected.token : -1}
             savedForms={savedForms}
+            savedReadings={savedReadings}
             pinyinMode={pinyinMode}
             dictionary={dictionary}
           />
@@ -178,6 +183,7 @@ export default function ReaderView({
           }
           onToggleFolder={(folderId) => savedRecord && onToggleFolder(savedRecord.word, folderId)}
           onCreateFolder={(name) => savedRecord && onCreateFolder(savedRecord.word, name)}
+          onChooseReading={(pinyin) => savedRecord && onChooseReading(savedRecord.word, pinyin)}
           onClose={() => setSelected(null)}
         />
       )}
@@ -190,6 +196,7 @@ interface ParagraphViewProps {
   index: number
   selectedToken: number
   savedForms: ReadonlySet<string>
+  savedReadings: ReadonlyMap<string, string>
   pinyinMode: PinyinMode
   dictionary: Dictionary
 }
@@ -200,6 +207,7 @@ const ParagraphView = memo(function ParagraphView({
   index,
   selectedToken,
   savedForms,
+  savedReadings,
   pinyinMode,
   dictionary,
 }: ParagraphViewProps) {
@@ -209,7 +217,9 @@ const ParagraphView = memo(function ParagraphView({
         if (!token.isWord) return <Fragment key={t}>{token.text}</Fragment>
         const isSaved = savedForms.has(token.text)
         const showPinyin = pinyinMode === 'all' || (pinyinMode === 'saved' && isSaved)
-        const pinyin = showPinyin ? dictionary.lookup(token.text)[0]?.pinyin : undefined
+        const pinyin = showPinyin
+          ? (savedReadings.get(token.text) ?? dictionary.lookup(token.text)[0]?.pinyin)
+          : undefined
         return (
           <span
             key={t}

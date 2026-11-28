@@ -2,8 +2,8 @@ import { Fragment, type Ref } from 'react'
 import DefinitionText from './DefinitionText.tsx'
 import FolderChips from './FolderChips.tsx'
 import { cx } from '../lib/classNames.ts'
-import { otherForm, sharedOtherForm, type DictEntry } from '../lib/dictionary.ts'
-import { describeEntry, scriptOf } from '../lib/definitions.ts'
+import { distinctReadings, otherForm, sharedOtherForm, type DictEntry } from '../lib/dictionary.ts'
+import { describeEntry, partsToText, scriptOf } from '../lib/definitions.ts'
 import { toToneMarks } from '../lib/pinyin.ts'
 import type { Folder, SavedWord } from '../types.ts'
 import styles from './WordPanel.module.css'
@@ -17,7 +17,15 @@ interface WordPanelProps {
   onToggleSaved: () => void
   onToggleFolder: (folderId: string) => void
   onCreateFolder: (name: string) => void
+  onChooseReading: (pinyin: string) => void
   onClose: () => void
+}
+
+// "lèi tired", so each reading chip says what it means.
+function readingLabel(word: string, entry: DictEntry): string {
+  const sense = partsToText(describeEntry(entry, scriptOf(word, entry)).senses[0]?.parts ?? [])
+  const short = sense.length > 24 ? `${sense.slice(0, 23).trimEnd()}…` : sense
+  return `${toToneMarks(entry.pinyin)} ${short}`.trim()
 }
 
 export default function WordPanel({
@@ -29,10 +37,13 @@ export default function WordPanel({
   onToggleSaved,
   onToggleFolder,
   onCreateFolder,
+  onChooseReading,
   onClose,
 }: WordPanelProps) {
   const sharedForm = sharedOtherForm(word, entries)
   const isSaved = saved !== undefined
+  const readings = distinctReadings(entries)
+  const chosenReading = saved?.pinyin ?? readings[0]?.pinyin
 
   return (
     <section ref={ref} className={styles.panel} aria-label={`Dictionary entry for ${word}`}>
@@ -52,14 +63,34 @@ export default function WordPanel({
       </div>
 
       {saved && (
-        <div className={styles.folders}>
-          <span className={styles.foldersLabel}>Folders</span>
-          <FolderChips
-            folders={folders}
-            selected={saved.folderIds}
-            onToggle={onToggleFolder}
-            onCreate={onCreateFolder}
-          />
+        <div className={styles.savedOptions}>
+          {readings.length > 1 && (
+            <div className={styles.optionRow}>
+              <span className={styles.optionLabel}>Reading here</span>
+              <div className={styles.chips} role="group" aria-label="Reading of this word in the text">
+                {readings.map((entry) => (
+                  <button
+                    key={entry.pinyin}
+                    type="button"
+                    className="chip"
+                    aria-pressed={entry.pinyin === chosenReading}
+                    onClick={() => onChooseReading(entry.pinyin)}
+                  >
+                    {readingLabel(word, entry)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          <div className={styles.optionRow}>
+            <span className={styles.optionLabel}>Folders</span>
+            <FolderChips
+              folders={folders}
+              selected={saved.folderIds}
+              onToggle={onToggleFolder}
+              onCreate={onCreateFolder}
+            />
+          </div>
         </div>
       )}
 

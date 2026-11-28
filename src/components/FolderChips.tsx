@@ -30,7 +30,7 @@ export default function FolderChips({ folders, selected, onToggle, onCreate }: F
           <button
             key={folder.id}
             type="button"
-            className={styles.chip}
+            className="chip"
             aria-pressed={isIn}
             onClick={() => onToggle(folder.id)}
           >
@@ -60,7 +60,7 @@ export default function FolderChips({ folders, selected, onToggle, onCreate }: F
           </button>
         </form>
       ) : (
-        <button type="button" className={styles.addChip} onClick={() => setIsCreating(true)}>
+        <button type="button" className="chip chip-add" onClick={() => setIsCreating(true)}>
           + New folder
         </button>
       )}

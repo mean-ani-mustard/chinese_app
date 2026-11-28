@@ -109,6 +109,23 @@ export function loadDictionary(): Promise<Dictionary> {
   return pending
 }
 
+// One entry per everyday reading: 累 → lèi, lěi, léi. Proper nouns count only when there's nothing else.
+export function distinctReadings(entries: readonly DictEntry[]): DictEntry[] {
+  const everyday = entries.filter((entry) => !isProperNoun(entry))
+  const seen = new Set<string>()
+  return (everyday.length > 0 ? everyday : entries).filter((entry) => {
+    const key = entry.pinyin.toLowerCase()
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
+// The entry for a chosen reading, falling back to the usual first entry.
+export function entryForReading(entries: readonly DictEntry[], pinyin: string | undefined): DictEntry | undefined {
+  return (pinyin ? entries.find((entry) => entry.pinyin === pinyin) : undefined) ?? entries[0]
+}
+
 export function otherForm(entry: DictEntry, word: string): string | null {
   if (entry.simplified === entry.traditional) return null
   return word === entry.simplified ? entry.traditional : entry.simplified

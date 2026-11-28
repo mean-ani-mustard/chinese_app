@@ -1,4 +1,4 @@
-import { isProperNoun } from '../dictionary.ts'
+import { distinctReadings } from '../dictionary.ts'
 import { toToneMarks } from '../pinyin.ts'
 import { makeChoice, type ChoiceItem } from './choice.ts'
 import {
@@ -49,7 +49,10 @@ function wordChoice(target: PoolWord, ctx: PracticeContext, label: string, instr
     wrong.push({ option: { text: shown, chinese: true }, row: { ...comparisonRow(word, false, dictionary), text: shown } })
   }
   if (wrong.length < 2) return null
-  const correct = { option: { text: target.word, chinese: true }, row: comparisonRow(target.word, true, dictionary) }
+  const correct = {
+    option: { text: target.word, chinese: true },
+    row: comparisonRow(target.word, true, dictionary, target.entry),
+  }
   return makeChoice({ label, instruction, target: target.word, prompt }, correct, wrong, ctx.random)
 }
 
@@ -85,16 +88,17 @@ export function wordMeaningQuestion(target: PoolWord, ctx: PracticeContext): Cho
   if (wrong.length < 2) return null
   return makeChoice(
     { label: 'Word → meaning', instruction: 'What does this word mean?', target: target.word, prompt: { chinese: target.word } },
-    { option: { text: meaning, chinese: false }, row: comparisonRow(target.word, true, dictionary) },
+    { option: { text: meaning, chinese: false }, row: comparisonRow(target.word, true, dictionary, target.entry) },
     wrong,
     ctx.random,
   )
 }
 
+// A saved word expects the reading you met it with; a common word accepts any everyday reading.
 export function wordPinyinQuestion(target: PoolWord, ctx: PracticeContext): PinyinQuestion | null {
-  const entries = ctx.dictionary.lookup(target.word)
-  const common = entries.filter((entry) => !isProperNoun(entry))
-  const accepted = [...new Set((common.length > 0 ? common : entries).map((entry) => entry.pinyin))]
+  const accepted = target.reading
+    ? [target.reading]
+    : distinctReadings(ctx.dictionary.lookup(target.word)).map((entry) => entry.pinyin)
   if (accepted.length === 0) return null
   return {
     type: 'pinyin',
@@ -104,6 +108,8 @@ export function wordPinyinQuestion(target: PoolWord, ctx: PracticeContext): Piny
     target: target.word,
     prompt: { chinese: target.word },
     accepted,
-    comparison: [{ ...comparisonRow(target.word, true, ctx.dictionary), pinyin: accepted.map(toToneMarks).join(' / ') }],
+    comparison: [
+      { ...comparisonRow(target.word, true, ctx.dictionary, target.entry), pinyin: accepted.map(toToneMarks).join(' / ') },
+    ],
   }
 }
