@@ -1,3 +1,5 @@
+import Avatar from './Avatar.tsx'
+import type { AccountState } from '../hooks/useAccount.ts'
 import type { View } from '../types.ts'
 import styles from './Header.module.css'
 
@@ -5,6 +7,8 @@ interface HeaderProps {
   view: View
   onViewChange: (view: View) => void
   savedCount: number
+  account: AccountState
+  onOpenAccount: () => void
 }
 
 const TABS: { view: View; label: string }[] = [
@@ -13,7 +17,7 @@ const TABS: { view: View; label: string }[] = [
   { view: 'practice', label: 'Practice' },
 ]
 
-export default function Header({ view, onViewChange, savedCount }: HeaderProps) {
+export default function Header({ view, onViewChange, savedCount, account, onOpenAccount }: HeaderProps) {
   return (
     <header className={styles.header}>
       <div className={styles.inner}>
@@ -34,6 +38,30 @@ export default function Header({ view, onViewChange, savedCount }: HeaderProps) 
             </button>
           ))}
         </nav>
+        <div className={styles.account}>
+          {account.status === 'signed-in' ? (
+            <button
+              type="button"
+              className={styles.accountButton}
+              aria-label={`Your account: ${account.user.displayName || account.user.email || 'signed in'}`}
+              onClick={onOpenAccount}
+            >
+              <Avatar user={account.user} />
+              <span className={styles.accountName}>
+                {(account.user.displayName || account.user.email || '').split(/[\s@]/)[0]}
+              </span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={styles.signIn}
+              disabled={account.status === 'loading'}
+              onClick={onOpenAccount}
+            >
+              {account.status === 'loading' ? 'Signing in…' : 'Sign in'}
+            </button>
+          )}
+        </div>
       </div>
     </header>
   )

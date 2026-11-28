@@ -12,6 +12,13 @@ dist
 dist-ssr
 *.local
 
+# Firebase emulators: local test accounts and data, and their logs
+emulator-data/
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+.firebase/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

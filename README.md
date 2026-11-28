@@ -10,8 +10,11 @@ with the sentence you found them in. Works with simplified and traditional chara
   character, words typed with the same pinyin keys), quizzes on meaning, usage and pinyin, and tone
   drills by sight or by ear, with per-pair accuracy.
 
-Everything runs in the browser. The dictionary and other data are static files, and your texts,
-words and settings are stored in the browser's IndexedDB. There is no server or account yet.
+You can use it without an account: the dictionary and other data are static files, and your texts,
+words and settings are stored in the browser's IndexedDB. Signing in (Google, or email and password)
+keeps texts, words, folders and tone results in your account instead, synced live across devices.
+Whatever was saved on the device moves into the account at sign-in. Accounts run on Firebase; for
+now only on the local Firebase emulators, and nothing is deployed.
 
 ## Running it
 
@@ -22,9 +25,20 @@ npm run dev
 
 Then open http://localhost:5173.
 
+To use accounts, also start the Firebase emulators in a second terminal (needs Java 11 or newer):
+
+```bash
+npm run emulators
+```
+
+They run a local, throwaway Firebase project called `demo-dushu`: any email works, Google sign-in shows
+a fake account picker, and nothing is sent to Google. The emulator dashboard at http://127.0.0.1:4000
+shows the accounts and the stored data. Data is saved to `emulator-data/` when the emulators stop.
+
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Start the dev server with hot reload |
+| `npm run emulators` | Start the local Firebase emulators for sign-in and sync |
 | `npm test` | Run the automated tests (Node's built-in test runner) |
 | `npm run build` | Type-check and build the production site into `dist/` |
 | `npm run lint` | Run the linter (oxlint) |
@@ -66,9 +80,12 @@ src/
   index.css                      Theme colors, fonts, shared button, chip and tag styles
   hooks/
     useStoredState.ts            useState that loads from and saves to IndexedDB
+    useAccount.ts                Who is signed in; loads Firebase only when needed
+    useCloudData.ts              Account data that updates live and saves only what changed
     useChineseVoice.ts           Whether the computer has a Chinese voice for listening drills
   lib/
     storage.ts                   A tiny key-value store on IndexedDB
+    firebase.ts                  Everything that talks to Firebase: sign-in, sync, moving device data
     dictionary.ts                Loads the dictionary, indexes both scripts, orders readings
     segment.ts                   Splits text into words (most-probable split using word frequencies)
     pinyin.ts                    Converts "zhong1 guo2" to "zhōng guó"
@@ -77,7 +94,9 @@ src/
     speech.ts                    Text-to-speech with a Chinese voice
     practice/                    Builds practice questions: look-alikes, quizzes, tones, pinyin checking
   components/
-    Header.tsx                   Top bar with the Texts, Words and Practice tabs
+    Header.tsx                   Top bar with the Texts, Words and Practice tabs and the account button
+    AccountDialog.tsx            Sign in, create an account, profile and sign out
+    Avatar.tsx                   Profile picture or initial
     LibraryView.tsx              The list of saved texts
     PasteView.tsx                Adding or editing a text
     ReaderView.tsx               The tappable text, pinyin modes, keyboard navigation
@@ -88,4 +107,6 @@ src/
     practice/                    The Practice page, a practice session, questions, tone-pair grid
 tests/                           Automated tests, run with npm test
 LICENSES/                        License texts for the data files
+firebase.json, .firebaserc       Firebase emulator setup for the demo-dushu project
+firestore.rules                  Security rules: each account can only read and write its own data
 ```

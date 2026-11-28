@@ -1,10 +1,13 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import AccountDialog from './components/AccountDialog.tsx'
 import Header from './components/Header.tsx'
 import LibraryView from './components/LibraryView.tsx'
 import PasteView from './components/PasteView.tsx'
 import PracticeView from './components/practice/PracticeView.tsx'
 import ReaderView from './components/ReaderView.tsx'
 import SavedWordsView from './components/SavedWordsView.tsx'
+import { useAccount } from './hooks/useAccount.ts'
+import { useCloudCollection, useCloudField } from './hooks/useCloudData.ts'
 import { useStoredState } from './hooks/useStoredState.ts'
 import { loadDictionary, sharedOtherForm, type Dictionary } from './lib/dictionary.ts'
 import { segmentText } from './lib/segment.ts'
@@ -40,18 +43,104 @@ function formsOf(word: string, dictionary: Dictionary | null): string[] {
   return other ? [word, other] : [word]
 }
 
+// How account data is keyed and ordered. Defined once here so the sync hooks get stable functions.
+const NO_TONE_STATS: ToneStats = {}
+const textId = (text: LibraryText) => text.id
+const wordId = (saved: SavedWord) => saved.word
+const folderId = (folder: Folder) => folder.id
+const byRecentlyOpened = (a: LibraryText, b: LibraryText) => b.openedAt - a.openedAt
+const byNewestSaved = (a: SavedWord, b: SavedWord) => b.savedAt - a.savedAt
+const byCreation = (a: Folder, b: Folder) => (a.createdAt ?? 0) - (b.createdAt ?? 0) || a.name.localeCompare(b.name)
+
+function describeMove(texts: number, words: number): string {
+  const parts = [texts && `${texts} text${texts > 1 ? 's' : ''}`, words && `${words} word${words > 1 ? 's' : ''}`]
+  return parts.filter(Boolean).join(' and ') || 'your saved data'
+}
+
 export default function App() {
   const [dictionary, setDictionary] = useState<Dictionary | null>(null)
   const [loadError, setLoadError] = useState('')
-  const [texts, setTexts, textsLoaded] = useStoredState<LibraryText[]>('texts', [], legacyTexts)
-  const [savedWords, setSavedWords, wordsLoaded] = useStoredState<SavedWord[]>('savedWords', [], legacyWords)
-  const [folders, setFolders, foldersLoaded] = useStoredState<Folder[]>('folders', [])
+  const [syncError, setSyncError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [accountOpen, setAccountOpen] = useState(false)
+  const reportSyncError = useCallback((message: string) => setSyncError(message), [])
+
+  // Signed out, everything lives in this browser; signed in, it lives in the account.
+  const account = useAccount()
+  const uid = account.state.status === 'signed-in' ? account.state.user.uid : null
+  const deviceTexts = useStoredState<LibraryText[]>('texts', [], legacyTexts)
+  const deviceWords = useStoredState<SavedWord[]>('savedWords', [], legacyWords)
+  const deviceFolders = useStoredState<Folder[]>('folders', [])
+  const deviceToneStats = useStoredState<ToneStats>('toneStats', NO_TONE_STATS)
+  const accountTexts = useCloudCollection(account.cloud, uid, 'texts', textId, byRecentlyOpened, reportSyncError)
+  const accountWords = useCloudCollection(account.cloud, uid, 'words', wordId, byNewestSaved, reportSyncError)
+  const accountFolders = useCloudCollection(account.cloud, uid, 'folders', folderId, byCreation, reportSyncError)
+  const accountToneStats = useCloudField(account.cloud, uid, 'toneStats', NO_TONE_STATS, reportSyncError)
+
+  const [texts, setTexts, textsLoaded] = uid ? accountTexts : deviceTexts
+  const [savedWords, setSavedWords, wordsLoaded] = uid ? accountWords : deviceWords
+  const [folders, setFolders, foldersLoaded] = uid ? accountFolders : deviceFolders
+  const [toneStats, setToneStats, toneStatsLoaded] = uid ? accountToneStats : deviceToneStats
+  // Settings such as the pinyin mode and the open text belong to this device, signed in or not.
   const [settings, setSettings, settingsLoaded] = useStoredState<Settings>('settings', DEFAULT_SETTINGS, legacySettings)
-  const [toneStats, setToneStats, toneStatsLoaded] = useStoredState<ToneStats>('toneStats', {})
+
   const [view, setView] = useState<View>('texts')
   const [editingTextId, setEditingTextId] = useState<string | null>(null)
   const [practiceFolderId, setPracticeFolderId] = useState<string | null>(null)
-  const loaded = textsLoaded && wordsLoaded && foldersLoaded && settingsLoaded && toneStatsLoaded
+  const loaded =
+    account.state.status !== 'loading' &&
+    textsLoaded &&
+    wordsLoaded &&
+    foldersLoaded &&
+    settingsLoaded &&
+    toneStatsLoaded
+
+  // After signing in, whatever was saved on this device moves into the account, then the device copy
+  // is cleared so nothing is added twice. If the move fails, the device copy stays untouched.
+  const moving = useRef(false)
+  const [deviceTextList, setDeviceTexts, deviceTextsLoaded] = deviceTexts
+  const [deviceWordList, setDeviceWords, deviceWordsLoaded] = deviceWords
+  const [deviceFolderList, setDeviceFolders, deviceFoldersLoaded] = deviceFolders
+  const [deviceStats, setDeviceToneStats, deviceStatsLoaded] = deviceToneStats
+  useEffect(() => {
+    const cloud = account.cloud
+    if (!uid || !cloud || moving.current) return
+    if (!deviceTextsLoaded || !deviceWordsLoaded || !deviceFoldersLoaded || !deviceStatsLoaded) return
+    const device = { texts: deviceTextList, words: deviceWordList, folders: deviceFolderList, toneStats: deviceStats }
+    if (!device.texts.length && !device.words.length && !device.folders.length && !Object.keys(device.toneStats).length) return
+    moving.current = true
+    cloud
+      .moveIntoAccount(uid, device)
+      .then(
+        (moved) => {
+          setDeviceTexts([])
+          setDeviceWords([])
+          setDeviceFolders([])
+          setDeviceToneStats(NO_TONE_STATS)
+          setNotice(`Moved ${describeMove(moved.texts, moved.words)} from this device into your account.`)
+        },
+        (error: unknown) => reportSyncError(`Couldn't move this device's data into your account: ${String(error)}`),
+      )
+      .finally(() => {
+        moving.current = false
+      })
+  }, [
+    uid,
+    account.cloud,
+    deviceTextList,
+    deviceWordList,
+    deviceFolderList,
+    deviceStats,
+    deviceTextsLoaded,
+    deviceWordsLoaded,
+    deviceFoldersLoaded,
+    deviceStatsLoaded,
+    setDeviceTexts,
+    setDeviceWords,
+    setDeviceFolders,
+    setDeviceToneStats,
+    reportSyncError,
+  ])
 
   useEffect(() => {
     let active = true
@@ -150,7 +239,7 @@ export default function App() {
   }
 
   const createFolder = (name: string): string => {
-    const folder: Folder = { id: crypto.randomUUID(), name }
+    const folder: Folder = { id: crypto.randomUUID(), name, createdAt: Date.now() }
     setFolders((current) => [...current, folder])
     return folder.id
   }
@@ -292,8 +381,41 @@ export default function App() {
 
   return (
     <div className={styles.app}>
-      <Header view={view} onViewChange={changeView} savedCount={savedWords.length} />
+      <Header
+        view={view}
+        onViewChange={changeView}
+        savedCount={savedWords.length}
+        account={account.state}
+        onOpenAccount={() => setAccountOpen(true)}
+      />
+      {(notice || syncError) && (
+        <div className={styles.banners}>
+          {notice && (
+            <p className={styles.notice} role="status">
+              {notice}
+              <button type="button" className="btn btn-ghost btn-small" onClick={() => setNotice('')}>
+                Dismiss
+              </button>
+            </p>
+          )}
+          {syncError && (
+            <p className={styles.syncError} role="alert">
+              {syncError}
+              <button type="button" className="btn btn-ghost btn-small" onClick={() => setSyncError('')}>
+                Dismiss
+              </button>
+            </p>
+          )}
+        </div>
+      )}
       <main className={styles.main}>{content}</main>
+      <AccountDialog
+        open={accountOpen}
+        state={account.state}
+        connect={account.connect}
+        onUserUpdated={account.updateUser}
+        onClose={() => setAccountOpen(false)}
+      />
       <footer className={styles.footer}>
         Dictionary: <a href="https://cc-cedict.org/wiki/">CC-CEDICT</a>
         {dictionary && ` (${dictionary.version.slice(0, 10)})`}, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.

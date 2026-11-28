@@ -1,0 +1,24 @@
+.avatar {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  object-fit: cover;
+}
+
+.initial {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--gold);
+  background: rgba(201, 162, 75, 0.18);
+  color: var(--gold);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.large {
+  width: 56px;
+  height: 56px;
+  font-size: 24px;
+}

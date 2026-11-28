@@ -69,20 +69,88 @@
   text-align: center;
 }
 
+.account {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+}
+
+.signIn,
+.accountButton {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border: 1px solid rgba(201, 162, 75, 0.6);
+  border-radius: 999px;
+  background: none;
+  color: var(--header-text);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.accountButton {
+  padding: 3px 12px 3px 3px;
+}
+
+.signIn:hover,
+.accountButton:hover {
+  border-color: var(--gold);
+  background: rgba(201, 162, 75, 0.12);
+}
+
+.signIn:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+.signIn:focus-visible,
+.accountButton:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.accountName {
+  max-width: 120px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 @media (max-width: 480px) {
   .inner {
-    gap: 16px;
+    gap: 12px;
+    padding: 0 12px;
   }
 
   .brand {
     font-size: 20px;
   }
 
+  /* If a long word count leaves too little room, the tabs scroll instead of pushing the page wider. */
   .nav {
-    gap: 14px;
+    gap: 12px;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
 
   .tab {
+    flex-shrink: 0;
     font-size: 14px;
+  }
+
+  .accountName {
+    display: none;
+  }
+
+  .accountButton {
+    padding: 3px;
+  }
+
+  .signIn {
+    padding: 4px 10px;
+    font-size: 13px;
   }
 }

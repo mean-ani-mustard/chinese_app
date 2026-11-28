@@ -6,6 +6,10 @@ const SAMPLE_TEXT = `读书之乐，不在于记住多少知识，而在于与�
 
 书中的人物早已不在，他们的喜怒哀乐却依然鲜活。字里行间，藏着一个时代的呼吸。`
 
+// Each text is stored as one Firestore document, and those are capped at 1 MiB. A Chinese character
+// takes 3 bytes in UTF-8, so this allows about 300,000 characters.
+const MAX_TEXT_BYTES = 900_000
+
 interface PasteViewProps {
   heading: string
   initialTitle: string
@@ -35,6 +39,10 @@ export default function PasteView({ heading, initialTitle, initialText, onSubmit
     event.preventDefault()
     if (!draft.trim()) {
       setError('Paste some Chinese text first.')
+      return
+    }
+    if (new TextEncoder().encode(draft).length > MAX_TEXT_BYTES) {
+      setError('This text is too long to save: about 300,000 characters at most. Split it into parts.')
       return
     }
     onSubmit(title.trim() || titleFrom(draft), draft)

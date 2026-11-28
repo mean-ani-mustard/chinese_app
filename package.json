@@ -11,9 +11,11 @@
     "preview": "vite preview",
     "dict": "node scripts/build-dictionary.mjs",
     "frequency": "node scripts/build-frequency.mjs",
-    "characters": "node scripts/build-characters.mjs"
+    "characters": "node scripts/build-characters.mjs",
+    "emulators": "firebase emulators:start --import=emulator-data --export-on-exit"
   },
   "dependencies": {
+    "firebase": "^13.4.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
@@ -22,6 +24,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
+    "firebase-tools": "^15.37.0",
     "oxlint": "^1.90.0",
     "typescript": "~7.0.2",
     "vite": "^8.3.6"

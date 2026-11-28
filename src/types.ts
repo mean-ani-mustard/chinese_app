@@ -13,6 +13,8 @@ export interface LibraryText {
 export interface Folder {
   id: string
   name: string
+  // Keeps folders in creation order once they come back from the cloud, which has no array order.
+  createdAt?: number
 }
 
 export interface SavedWord {
