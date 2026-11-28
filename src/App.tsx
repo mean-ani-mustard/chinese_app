@@ -1,13 +1,38 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import Header from './components/Header.tsx'
+import LibraryView from './components/LibraryView.tsx'
 import PasteView from './components/PasteView.tsx'
+import PracticeView from './components/practice/PracticeView.tsx'
 import ReaderView from './components/ReaderView.tsx'
 import SavedWordsView from './components/SavedWordsView.tsx'
-import { usePersistentState } from './hooks/usePersistentState.ts'
+import { useStoredState } from './hooks/useStoredState.ts'
 import { loadDictionary, sharedOtherForm, type Dictionary } from './lib/dictionary.ts'
 import { segmentText } from './lib/segment.ts'
-import type { PinyinMode, SavedWord, View } from './types.ts'
+import { readLegacyValue } from './lib/storage.ts'
+import type { Folder, LibraryText, PinyinMode, SavedWord, Settings, ToneStats, View } from './types.ts'
 import styles from './App.module.css'
+
+const DEFAULT_SETTINGS: Settings = { pinyinMode: 'saved', openTextId: null, lastFolderIds: [] }
+
+// Version 1 kept one text, the saved words and the pinyin setting in localStorage.
+function legacyTexts(): LibraryText[] | undefined {
+  const content = readLegacyValue<string>('dushu.text')
+  if (!content?.trim()) return undefined
+  const now = Date.now()
+  return [{ id: crypto.randomUUID(), title: 'My first text', content, createdAt: now, openedAt: now }]
+}
+
+function legacyWords(): SavedWord[] | undefined {
+  return readLegacyValue<Omit<SavedWord, 'folderIds'>[]>('dushu.savedWords')?.map((saved) => ({
+    ...saved,
+    folderIds: [],
+  }))
+}
+
+function legacySettings(): Settings | undefined {
+  const pinyinMode = readLegacyValue<PinyinMode>('dushu.pinyinMode')
+  return pinyinMode ? { ...DEFAULT_SETTINGS, pinyinMode } : undefined
+}
 
 // A saved word also counts in the other script (学习 ↔ 學習) when the mapping is unambiguous.
 function formsOf(word: string, dictionary: Dictionary | null): string[] {
@@ -18,17 +43,21 @@ function formsOf(word: string, dictionary: Dictionary | null): string[] {
 export default function App() {
   const [dictionary, setDictionary] = useState<Dictionary | null>(null)
   const [loadError, setLoadError] = useState('')
-  const [text, setText] = usePersistentState('dushu.text', '')
-  const [savedWords, setSavedWords] = usePersistentState<SavedWord[]>('dushu.savedWords', [])
-  const [pinyinMode, setPinyinMode] = usePersistentState<PinyinMode>('dushu.pinyinMode', 'saved')
-  const [isEditing, setIsEditing] = useState(() => text.trim() === '')
-  const [view, setView] = useState<View>('read')
+  const [texts, setTexts, textsLoaded] = useStoredState<LibraryText[]>('texts', [], legacyTexts)
+  const [savedWords, setSavedWords, wordsLoaded] = useStoredState<SavedWord[]>('savedWords', [], legacyWords)
+  const [folders, setFolders, foldersLoaded] = useStoredState<Folder[]>('folders', [])
+  const [settings, setSettings, settingsLoaded] = useStoredState<Settings>('settings', DEFAULT_SETTINGS, legacySettings)
+  const [toneStats, setToneStats, toneStatsLoaded] = useStoredState<ToneStats>('toneStats', {})
+  const [view, setView] = useState<View>('texts')
+  const [editingTextId, setEditingTextId] = useState<string | null>(null)
+  const [practiceFolderId, setPracticeFolderId] = useState<string | null>(null)
+  const loaded = textsLoaded && wordsLoaded && foldersLoaded && settingsLoaded && toneStatsLoaded
 
   useEffect(() => {
     let active = true
     loadDictionary().then(
-      (loaded) => {
-        if (active) setDictionary(loaded)
+      (loadedDictionary) => {
+        if (active) setDictionary(loadedDictionary)
       },
       (error: unknown) => {
         if (active) setLoadError(error instanceof Error ? error.message : String(error))
@@ -39,29 +68,134 @@ export default function App() {
     }
   }, [])
 
-  const paragraphs = useMemo(() => (dictionary ? segmentText(text, dictionary) : []), [text, dictionary])
+  const openText = texts.find((text) => text.id === settings.openTextId)
+  const openContent = openText?.content ?? ''
+  const paragraphs = useMemo(
+    () => (dictionary ? segmentText(openContent, dictionary) : []),
+    [openContent, dictionary],
+  )
 
   const savedForms = useMemo(
     () => new Set(savedWords.flatMap((saved) => formsOf(saved.word, dictionary))),
     [savedWords, dictionary],
   )
+  const findSaved = (word: string) => savedWords.find((saved) => formsOf(saved.word, dictionary).includes(word))
+
+  // --- Texts ---
+
+  const openTextById = (id: string) => {
+    setTexts((current) => current.map((text) => (text.id === id ? { ...text, openedAt: Date.now() } : text)))
+    setSettings((current) => ({ ...current, openTextId: id }))
+    setEditingTextId(null)
+  }
+
+  const saveText = (title: string, content: string) => {
+    if (editingTextId && editingTextId !== 'new') {
+      setTexts((current) => current.map((text) => (text.id === editingTextId ? { ...text, title, content } : text)))
+      setSettings((current) => ({ ...current, openTextId: editingTextId }))
+    } else {
+      const now = Date.now()
+      const text: LibraryText = { id: crypto.randomUUID(), title, content, createdAt: now, openedAt: now }
+      setTexts((current) => [text, ...current])
+      setSettings((current) => ({ ...current, openTextId: text.id }))
+    }
+    setEditingTextId(null)
+  }
+
+  const deleteText = (id: string) => {
+    setTexts((current) => current.filter((text) => text.id !== id))
+    setSettings((current) => (current.openTextId === id ? { ...current, openTextId: null } : current))
+  }
+
+  const closeText = () => {
+    setSettings((current) => ({ ...current, openTextId: null }))
+    setEditingTextId(null)
+  }
+
+  // --- Saved words and folders ---
 
   const toggleSaved = (word: string, sentence: string) => {
     if (savedForms.has(word)) {
       setSavedWords((current) => current.filter((saved) => !formsOf(saved.word, dictionary).includes(word)))
-    } else {
-      setSavedWords((current) => [{ word, sentence, savedAt: Date.now() }, ...current])
+      return
     }
+    // New words go into the folders you used last, so a reading session can fill one folder.
+    const folderIds = settings.lastFolderIds.filter((id) => folders.some((folder) => folder.id === id))
+    const saved: SavedWord = { word, sentence, savedAt: Date.now(), folderIds }
+    if (settings.openTextId) saved.textId = settings.openTextId
+    setSavedWords((current) => [saved, ...current])
+  }
+
+  const setWordFolders = (word: string, folderIds: string[], rememberForNewWords: boolean) => {
+    setSavedWords((current) => current.map((saved) => (saved.word === word ? { ...saved, folderIds } : saved)))
+    if (rememberForNewWords) setSettings((current) => ({ ...current, lastFolderIds: folderIds }))
+  }
+
+  const toggleFolder = (word: string, folderId: string, rememberForNewWords: boolean) => {
+    const saved = savedWords.find((item) => item.word === word)
+    if (!saved) return
+    const folderIds = saved.folderIds.includes(folderId)
+      ? saved.folderIds.filter((id) => id !== folderId)
+      : [...saved.folderIds, folderId]
+    setWordFolders(word, folderIds, rememberForNewWords)
+  }
+
+  const createFolder = (name: string): string => {
+    const folder: Folder = { id: crypto.randomUUID(), name }
+    setFolders((current) => [...current, folder])
+    return folder.id
+  }
+
+  const createFolderFor = (word: string, name: string, rememberForNewWords: boolean) => {
+    const saved = savedWords.find((item) => item.word === word)
+    const id = createFolder(name)
+    if (saved) setWordFolders(word, [...saved.folderIds, id], rememberForNewWords)
+  }
+
+  const renameFolder = (id: string, name: string) => {
+    setFolders((current) => current.map((folder) => (folder.id === id ? { ...folder, name } : folder)))
+  }
+
+  const deleteFolder = (id: string) => {
+    setFolders((current) => current.filter((folder) => folder.id !== id))
+    setSavedWords((current) =>
+      current.map((saved) =>
+        saved.folderIds.includes(id) ? { ...saved, folderIds: saved.folderIds.filter((other) => other !== id) } : saved,
+      ),
+    )
+    setSettings((current) => ({ ...current, lastFolderIds: current.lastFolderIds.filter((other) => other !== id) }))
   }
 
   const removeSaved = (word: string) => {
     setSavedWords((current) => current.filter((saved) => saved.word !== word))
   }
 
-  const startReading = (newText: string) => {
-    setText(newText)
-    setIsEditing(false)
+  const recordTonePair = (pair: string, correct: boolean) => {
+    setToneStats((current) => {
+      const previous = current[pair] ?? { right: 0, wrong: 0 }
+      return {
+        ...current,
+        [pair]: correct ? { ...previous, right: previous.right + 1 } : { ...previous, wrong: previous.wrong + 1 },
+      }
+    })
   }
+
+  // --- Navigation ---
+
+  const changeView = (next: View) => {
+    // Clicking Texts again while reading goes back to the list of texts.
+    if (next === 'texts' && view === 'texts') closeText()
+    if (next === 'practice' && view !== 'practice') setPracticeFolderId(null)
+    setView(next)
+  }
+
+  const practise = (folderId: string | null) => {
+    setPracticeFolderId(folderId)
+    setView('practice')
+  }
+
+  const status = (text: string) => <p className={styles.status}>{text}</p>
+  const editingText = editingTextId && editingTextId !== 'new' ? texts.find((text) => text.id === editingTextId) : undefined
 
   let content: ReactNode
   if (loadError) {
@@ -70,53 +204,87 @@ export default function App() {
         {loadError} Reload the page to try again.
       </p>
     )
-  } else if (view === 'saved') {
+  } else if (!loaded) {
+    content = status('Loading your library…')
+  } else if (view === 'words') {
     content = (
       <SavedWordsView
         savedWords={savedWords}
+        folders={folders}
+        texts={texts}
         dictionary={dictionary}
         onRemove={removeSaved}
-        onGoToReader={() => setView('read')}
+        onToggleFolder={(word, folderId) => toggleFolder(word, folderId, false)}
+        onCreateFolderFor={(word, name) => createFolderFor(word, name, false)}
+        onCreateFolder={createFolder}
+        onRenameFolder={renameFolder}
+        onDeleteFolder={deleteFolder}
+        onPractice={practise}
+        onGoToTexts={() => changeView('texts')}
       />
     )
-  } else if (isEditing) {
+  } else if (view === 'practice') {
+    content = dictionary ? (
+      <PracticeView
+        key={practiceFolderId ?? 'all'}
+        dictionary={dictionary}
+        savedWords={savedWords}
+        folders={folders}
+        toneStats={toneStats}
+        initialFolderId={practiceFolderId}
+        onTonePair={recordTonePair}
+      />
+    ) : (
+      status('Loading the dictionary…')
+    )
+  } else if (editingTextId) {
     content = (
       <PasteView
-        initialText={text}
-        onSubmit={startReading}
-        onCancel={text.trim() ? () => setIsEditing(false) : undefined}
+        key={editingTextId}
+        heading={editingText ? 'Edit text' : 'Add a text'}
+        initialTitle={editingText?.title ?? ''}
+        initialText={editingText?.content ?? ''}
+        onSubmit={saveText}
+        onCancel={() => setEditingTextId(null)}
       />
     )
-  } else if (!dictionary) {
-    content = <p className={styles.status}>Loading the dictionary…</p>
-  } else {
-    content = (
+  } else if (openText) {
+    content = dictionary ? (
       <ReaderView
+        key={openText.id}
+        title={openText.title}
         paragraphs={paragraphs}
         dictionary={dictionary}
         savedForms={savedForms}
-        pinyinMode={pinyinMode}
-        onPinyinModeChange={setPinyinMode}
+        folders={folders}
+        findSaved={findSaved}
+        pinyinMode={settings.pinyinMode}
+        onPinyinModeChange={(pinyinMode) => setSettings((current) => ({ ...current, pinyinMode }))}
         onToggleSaved={toggleSaved}
-        onEdit={() => setIsEditing(true)}
+        onToggleFolder={(word, folderId) => toggleFolder(word, folderId, true)}
+        onCreateFolder={(word, name) => createFolderFor(word, name, true)}
+        onEdit={() => setEditingTextId(openText.id)}
+        onBack={closeText}
       />
+    ) : (
+      status('Loading the dictionary…')
+    )
+  } else {
+    content = (
+      <LibraryView texts={texts} onOpen={openTextById} onAdd={() => setEditingTextId('new')} onDelete={deleteText} />
     )
   }
 
   return (
     <div className={styles.app}>
-      <Header view={view} onViewChange={setView} savedCount={savedWords.length} />
+      <Header view={view} onViewChange={changeView} savedCount={savedWords.length} />
       <main className={styles.main}>{content}</main>
       <footer className={styles.footer}>
-        Dictionary data from{' '}
-        <a href="https://cc-cedict.org/wiki/" target="_blank" rel="noreferrer">
-          CC-CEDICT
-        </a>
-        {dictionary && ` (${dictionary.version.slice(0, 10)})`}, licensed under{' '}
-        <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">
-          CC BY-SA 4.0
-        </a>
-        .
+        Dictionary: <a href="https://cc-cedict.org/wiki/">CC-CEDICT</a>
+        {dictionary && ` (${dictionary.version.slice(0, 10)})`}, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.
+        Word frequencies: <a href="https://github.com/fxsjy/jieba">jieba</a>, MIT. Character parts:{' '}
+        <a href="https://github.com/skishore/makemeahanzi">Make Me a Hanzi</a>,{' '}
+        <a href="https://www.gnu.org/licenses/lgpl-3.0.html">LGPL 3.0</a>.
       </footer>
     </div>
   )

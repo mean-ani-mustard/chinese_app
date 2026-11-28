@@ -4,7 +4,7 @@ import { cx } from '../lib/classNames.ts'
 import type { Dictionary } from '../lib/dictionary.ts'
 import { toToneMarks } from '../lib/pinyin.ts'
 import { sentenceAround, type Paragraph } from '../lib/segment.ts'
-import type { PinyinMode } from '../types.ts'
+import type { Folder, PinyinMode, SavedWord } from '../types.ts'
 import styles from './ReaderView.module.css'
 
 const PINYIN_MODES: { value: PinyinMode; label: string }[] = [
@@ -19,23 +19,35 @@ interface Position {
 }
 
 interface ReaderViewProps {
+  title: string
   paragraphs: Paragraph[]
   dictionary: Dictionary
   savedForms: ReadonlySet<string>
+  folders: Folder[]
+  findSaved: (word: string) => SavedWord | undefined
   pinyinMode: PinyinMode
   onPinyinModeChange: (mode: PinyinMode) => void
   onToggleSaved: (word: string, sentence: string) => void
+  onToggleFolder: (savedWord: string, folderId: string) => void
+  onCreateFolder: (savedWord: string, name: string) => void
   onEdit: () => void
+  onBack: () => void
 }
 
 export default function ReaderView({
+  title,
   paragraphs,
   dictionary,
   savedForms,
+  folders,
+  findSaved,
   pinyinMode,
   onPinyinModeChange,
   onToggleSaved,
+  onToggleFolder,
+  onCreateFolder,
   onEdit,
+  onBack,
 }: ReaderViewProps) {
   const [selected, setSelected] = useState<Position | null>(null)
   const textRef = useRef<HTMLElement>(null)
@@ -51,6 +63,7 @@ export default function ReaderView({
 
   const paragraph = selected ? paragraphs[selected.paragraph] : undefined
   const token = selected ? paragraph?.tokens[selected.token] : undefined
+  const savedRecord = token ? findSaved(token.text) : undefined
 
   // One click handler for the whole text instead of one per word.
   const handleTextClick = (event: MouseEvent<HTMLElement>) => {
@@ -67,6 +80,8 @@ export default function ReaderView({
   useEffect(() => {
     if (!selected) return
     const handleKeyDown = (event: KeyboardEvent) => {
+      // Typing a folder name shouldn't jump between words.
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return
       if (event.key === 'Escape') {
         setSelected(null)
         return
@@ -101,8 +116,8 @@ export default function ReaderView({
   return (
     <div>
       <div className={styles.toolbar}>
-        <button type="button" className="btn" onClick={onEdit}>
-          Edit text
+        <button type="button" className="btn btn-ghost" onClick={onBack}>
+          ← All texts
         </button>
         <div className={styles.pinyinControl}>
           <span id="pinyin-label" className={styles.controlLabel}>
@@ -121,6 +136,15 @@ export default function ReaderView({
             ))}
           </div>
         </div>
+      </div>
+
+      <div className={styles.titleRow}>
+        <h1 className={styles.title} lang="zh">
+          {title}
+        </h1>
+        <button type="button" className="btn btn-small" onClick={onEdit}>
+          Edit text
+        </button>
       </div>
 
       <article
@@ -147,10 +171,13 @@ export default function ReaderView({
           ref={panelRef}
           word={token.text}
           entries={dictionary.lookup(token.text)}
-          isSaved={savedForms.has(token.text)}
+          saved={savedRecord}
+          folders={folders}
           onToggleSaved={() =>
             onToggleSaved(token.text, sentenceAround(paragraph.text, token.start, token.text.length))
           }
+          onToggleFolder={(folderId) => savedRecord && onToggleFolder(savedRecord.word, folderId)}
+          onCreateFolder={(name) => savedRecord && onCreateFolder(savedRecord.word, name)}
           onClose={() => setSelected(null)}
         />
       )}

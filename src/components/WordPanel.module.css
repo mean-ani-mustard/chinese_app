@@ -61,6 +61,23 @@
   gap: 6px;
 }
 
+.folders {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.foldersLabel {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
 .entry + .entry {
   margin-top: 14px;
   padding-top: 14px;

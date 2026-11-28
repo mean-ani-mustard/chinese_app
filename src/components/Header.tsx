@@ -7,6 +7,12 @@ interface HeaderProps {
   savedCount: number
 }
 
+const TABS: { view: View; label: string }[] = [
+  { view: 'texts', label: 'Texts' },
+  { view: 'words', label: 'Words' },
+  { view: 'practice', label: 'Practice' },
+]
+
 export default function Header({ view, onViewChange, savedCount }: HeaderProps) {
   return (
     <header className={styles.header}>
@@ -15,23 +21,18 @@ export default function Header({ view, onViewChange, savedCount }: HeaderProps) 
           读书
         </span>
         <nav className={styles.nav} aria-label="Main">
-          <button
-            type="button"
-            className={styles.tab}
-            aria-current={view === 'read' ? 'page' : undefined}
-            onClick={() => onViewChange('read')}
-          >
-            Read
-          </button>
-          <button
-            type="button"
-            className={styles.tab}
-            aria-current={view === 'saved' ? 'page' : undefined}
-            onClick={() => onViewChange('saved')}
-          >
-            Saved words
-            <span className={styles.count}>{savedCount}</span>
-          </button>
+          {TABS.map((tab) => (
+            <button
+              key={tab.view}
+              type="button"
+              className={styles.tab}
+              aria-current={view === tab.view ? 'page' : undefined}
+              onClick={() => onViewChange(tab.view)}
+            >
+              {tab.label}
+              {tab.view === 'words' && <span className={styles.count}>{savedCount}</span>}
+            </button>
+          ))}
         </nav>
       </div>
     </header>

@@ -72,6 +72,13 @@ export function splitReferences(text: string, script: Script): DefinitionPart[] 
   return parts
 }
 
+export function partsToText(parts: DefinitionPart[]): string {
+  return parts
+    .map((part) => (typeof part === 'string' ? part : (part.forms[0] ?? part.pinyin)))
+    .join('')
+    .trim()
+}
+
 export function describeEntry(entry: DictEntry, script: Script): EntryDetails {
   const senses: Sense[] = []
   const measureWords: DefinitionPart[][] = []

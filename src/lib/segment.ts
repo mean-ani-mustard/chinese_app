@@ -20,6 +20,8 @@ const HAN = /\p{Script=Han}/u
 const RUN_CHARACTER = /[\p{Script=Han}A-Za-z0-9]/u
 const SENTENCE_END = /[。！？!?；;…]/
 const CLOSING_MARK = /[”’」』）)》〉]/
+// Dictionary words missing from the frequency list still beat splitting into rare pieces.
+const UNLISTED_WORD_COUNT = 2
 
 export function segmentText(text: string, dictionary: Dictionary): Paragraph[] {
   return text
@@ -58,49 +60,38 @@ function segmentParagraph(paragraph: string, dictionary: Dictionary): Token[] {
   return tokens
 }
 
-// Bidirectional maximum matching: segment the run greedily from both ends and keep the result
-// with fewer pieces, then fewer single characters. Ties go to the backward pass, which is
-// usually more accurate for Chinese (研究生命 → 研究 / 生命, not 研究生 / 命).
+// Most-probable segmentation, as in jieba: every way of cutting the run into dictionary words is
+// scored by how common those words are (sum of log frequencies), and the best-scoring cut wins.
+// best[i] is the best score for the characters from i to the end; next[i] is where the first word ends.
 function segmentRun(characters: string[], dictionary: Dictionary): Piece[] {
-  const forward = maxMatch(characters, dictionary, true)
-  const backward = maxMatch(characters, dictionary, false)
-  if (forward.length !== backward.length) return forward.length < backward.length ? forward : backward
-  return countSingles(forward) < countSingles(backward) ? forward : backward
-}
+  const n = characters.length
+  const logTotal = Math.log(dictionary.totalFrequency)
+  const best = new Array<number>(n + 1).fill(-Infinity)
+  const next = new Array<number>(n + 1).fill(n)
+  best[n] = 0
 
-function maxMatch(characters: string[], dictionary: Dictionary, forward: boolean): Piece[] {
-  const pieces: Piece[] = []
-  let position = forward ? 0 : characters.length
-
-  while (forward ? position < characters.length : position > 0) {
-    const room = forward ? characters.length - position : position
-    let matched = 0
-
-    for (let length = Math.min(dictionary.maxWordLength, room); length > 0; length--) {
-      const slice = forward
-        ? characters.slice(position, position + length)
-        : characters.slice(position - length, position)
-      const candidate = slice.join('')
-      if (dictionary.lookup(candidate).length > 0 && HAN.test(candidate)) {
-        pieces.push({ text: candidate, isWord: true })
-        matched = length
-        break
+  for (let start = n - 1; start >= 0; start--) {
+    const limit = Math.min(n, start + dictionary.maxWordLength)
+    let candidate = ''
+    for (let end = start + 1; end <= limit; end++) {
+      candidate += characters[end - 1]
+      const isKnown = dictionary.lookup(candidate).length > 0 && HAN.test(candidate)
+      if (!isKnown && end > start + 1) continue
+      const count = isKnown ? dictionary.frequency(candidate) || UNLISTED_WORD_COUNT : 1
+      const score = Math.log(count) - logTotal + best[end]
+      if (score > best[start]) {
+        best[start] = score
+        next[start] = end
       }
     }
-
-    if (matched === 0) {
-      const character = forward ? characters[position] : characters[position - 1]
-      pieces.push({ text: character, isWord: HAN.test(character) })
-      matched = 1
-    }
-    position += forward ? matched : -matched
   }
 
-  return forward ? pieces : pieces.reverse()
-}
-
-function countSingles(pieces: Piece[]): number {
-  return pieces.filter((piece) => piece.isWord && Array.from(piece.text).length === 1).length
+  const pieces: Piece[] = []
+  for (let start = 0; start < n; start = next[start]) {
+    const text = characters.slice(start, next[start]).join('')
+    pieces.push({ text, isWord: HAN.test(text) })
+  }
+  return pieces
 }
 
 export function sentenceAround(paragraph: string, start: number, length: number): string {

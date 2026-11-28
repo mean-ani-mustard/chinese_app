@@ -19,6 +19,145 @@
   letter-spacing: 0;
 }
 
+.folderBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.folderTab,
+.newFolder {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.folderTab:hover,
+.newFolder:hover {
+  border-color: var(--primary);
+  color: var(--text);
+}
+
+.folderTab[aria-pressed='true'] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.newFolder {
+  border-style: dashed;
+}
+
+.folderTab:focus-visible,
+.newFolder:focus-visible,
+.foldersButton:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.tabCount {
+  font-size: 12px;
+  opacity: 0.8;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  margin-bottom: 16px;
+}
+
+.inlineForm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.input {
+  width: 160px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(91, 42, 134, 0.15);
+}
+
+.confirmText {
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.folderEmpty {
+  margin: 24px 0;
+  color: var(--text-muted);
+}
+
+.rowFolders {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.folderTag {
+  padding: 1px 8px;
+  border: 1px solid var(--gold);
+  border-radius: 999px;
+  background: var(--gold-soft);
+  color: var(--gold-text);
+  font-size: 12px;
+}
+
+.foldersButton {
+  padding: 1px 4px;
+  border: none;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.folderEditor {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.source {
+  max-width: 140px;
+  overflow: hidden;
+  font-family: var(--serif-zh);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .list {
   margin: 0;
   padding: 0;

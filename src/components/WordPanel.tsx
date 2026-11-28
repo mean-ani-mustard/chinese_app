@@ -1,22 +1,38 @@
 import { Fragment, type Ref } from 'react'
 import DefinitionText from './DefinitionText.tsx'
+import FolderChips from './FolderChips.tsx'
 import { cx } from '../lib/classNames.ts'
 import { otherForm, sharedOtherForm, type DictEntry } from '../lib/dictionary.ts'
 import { describeEntry, scriptOf } from '../lib/definitions.ts'
 import { toToneMarks } from '../lib/pinyin.ts'
+import type { Folder, SavedWord } from '../types.ts'
 import styles from './WordPanel.module.css'
 
 interface WordPanelProps {
   ref?: Ref<HTMLElement>
   word: string
   entries: readonly DictEntry[]
-  isSaved: boolean
+  saved: SavedWord | undefined
+  folders: Folder[]
   onToggleSaved: () => void
+  onToggleFolder: (folderId: string) => void
+  onCreateFolder: (name: string) => void
   onClose: () => void
 }
 
-export default function WordPanel({ ref, word, entries, isSaved, onToggleSaved, onClose }: WordPanelProps) {
+export default function WordPanel({
+  ref,
+  word,
+  entries,
+  saved,
+  folders,
+  onToggleSaved,
+  onToggleFolder,
+  onCreateFolder,
+  onClose,
+}: WordPanelProps) {
   const sharedForm = sharedOtherForm(word, entries)
+  const isSaved = saved !== undefined
 
   return (
     <section ref={ref} className={styles.panel} aria-label={`Dictionary entry for ${word}`}>
@@ -34,6 +50,18 @@ export default function WordPanel({ ref, word, entries, isSaved, onToggleSaved, 
           </button>
         </div>
       </div>
+
+      {saved && (
+        <div className={styles.folders}>
+          <span className={styles.foldersLabel}>Folders</span>
+          <FolderChips
+            folders={folders}
+            selected={saved.folderIds}
+            onToggle={onToggleFolder}
+            onCreate={onCreateFolder}
+          />
+        </div>
+      )}
 
       {entries.length === 0 ? (
         <p className={styles.empty}>This word isn't in CC-CEDICT.</p>

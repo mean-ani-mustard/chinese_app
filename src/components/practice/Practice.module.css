@@ -1,0 +1,607 @@
+.pageTitle {
+  margin: 0 0 16px;
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.settings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fieldLabel {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.select {
+  min-width: 120px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+
+.select:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
+}
+
+.drillCard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 18px 20px;
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--gold);
+  border-radius: 0 0 12px 12px;
+  background: var(--surface);
+}
+
+.cardTitle {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.cardText {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.checks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.check {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.check input {
+  accent-color: var(--primary);
+}
+
+.example {
+  font-family: var(--serif-zh);
+  color: var(--text-muted);
+}
+
+.cardHint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.cardMessage {
+  margin: 0;
+  font-size: 13px;
+  color: var(--accent);
+}
+
+/* Tone-pair grid */
+
+.toneGridWrap {
+  width: 100%;
+}
+
+.toneGrid {
+  border-collapse: separate;
+  border-spacing: 4px;
+  font-size: 12px;
+}
+
+.toneGrid th {
+  padding: 0 2px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.pairCell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 46px;
+  padding: 4px 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pairCell:hover {
+  border-color: var(--primary);
+}
+
+.pairCell[aria-pressed='true'] {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.pairCell:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.pairWeak {
+  background: var(--accent-tint);
+}
+
+.pairStrong {
+  background: var(--gold-soft);
+}
+
+.pairName {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pairStat {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.gridActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* Session */
+
+.sessionBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.sessionTitle {
+  font-weight: 600;
+}
+
+.sessionProgress {
+  margin-left: auto;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.progressTrack {
+  height: 4px;
+  margin-bottom: 20px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.progressFill {
+  height: 100%;
+  background: var(--gold);
+  transition: width 200ms ease;
+}
+
+.card {
+  padding: 22px 24px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.label {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--gold-text);
+}
+
+.instruction {
+  margin: 0 0 16px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.prompt {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.keys {
+  margin: 0;
+  font-size: 15px;
+  color: var(--text-muted);
+}
+
+.keys kbd {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 16px;
+}
+
+.promptChinese {
+  margin: 0;
+  font-family: var(--serif-zh);
+  font-size: 44px;
+  line-height: 1.2;
+  letter-spacing: 0.06em;
+}
+
+.sentence {
+  margin: 0;
+  font-family: var(--serif-zh);
+  font-size: 22px;
+  line-height: 1.8;
+}
+
+.gap {
+  display: inline-block;
+  min-width: 2.5em;
+  border-bottom: 2px solid var(--primary);
+  color: var(--primary);
+  text-align: center;
+}
+
+.gapFilled {
+  border-bottom-color: var(--gold);
+  color: var(--gold-text);
+}
+
+.meaning {
+  margin: 0;
+  font-size: 16px;
+  color: var(--text-muted);
+}
+
+.options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 10px;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+
+.option:hover:not(:disabled) {
+  border-color: var(--primary);
+}
+
+.option:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.option:disabled {
+  cursor: default;
+}
+
+.optionChinese {
+  font-family: var(--serif-zh);
+  font-size: 24px;
+}
+
+.optionKey {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--border);
+  color: var(--text-muted);
+  font-family: var(--sans);
+  font-size: 12px;
+  line-height: 20px;
+  text-align: center;
+}
+
+.optionRight {
+  border-color: var(--gold);
+  background: var(--gold-soft);
+  color: var(--gold-text);
+}
+
+.optionWrong {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+
+.pinyinForm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.pinyinInput {
+  width: min(100%, 260px);
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 18px;
+}
+
+.pinyinInput:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(91, 42, 134, 0.15);
+}
+
+.inputHint {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 14px;
+  color: var(--accent);
+}
+
+.toneAnswer {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.toneRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.syllable {
+  width: 44px;
+  font-family: var(--serif-zh);
+  font-size: 30px;
+  text-align: center;
+  color: var(--text);
+}
+
+.toneButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.toneButton {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 48px;
+  padding: 6px 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.toneButton:hover:not(:disabled) {
+  border-color: var(--primary);
+}
+
+.toneButton[aria-pressed='true'] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.toneButton:disabled {
+  cursor: default;
+}
+
+/* After checking, the right tone turns gold and a wrong pick crimson, even though it was selected. */
+.toneButton.toneRight,
+.toneButton.toneRight[aria-pressed='true'] {
+  border-color: var(--gold);
+  background: var(--gold-soft);
+  color: var(--gold-text);
+}
+
+.toneButton.toneWrong[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+
+.toneButton:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.toneMark {
+  font-size: 20px;
+  line-height: 1.2;
+}
+
+.toneNumber {
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+.feedback {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.verdict {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.feedbackRight .verdict {
+  color: var(--gold-text);
+}
+
+.feedbackWrong .verdict {
+  color: var(--accent);
+}
+
+.note {
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--gold);
+  background: var(--gold-soft);
+  color: var(--gold-text);
+  font-size: 14px;
+}
+
+.comparison {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.compareRow {
+  display: grid;
+  grid-template-columns: minmax(64px, auto) 1fr;
+  align-items: baseline;
+  gap: 12px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.compareAnswer {
+  background: var(--gold-soft);
+}
+
+.compareText {
+  font-family: var(--serif-zh);
+  font-size: 22px;
+}
+
+.compareDetails {
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.comparePinyin {
+  color: var(--primary);
+}
+
+.compareParts {
+  display: block;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* Summary */
+
+.summary {
+  max-width: 560px;
+}
+
+.summaryScore {
+  margin: 0 0 8px;
+  font-size: 30px;
+  font-weight: 600;
+}
+
+.summaryText {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+}
+
+.missedList {
+  margin: 0 0 20px;
+  padding: 0;
+  border-top: 1px solid var(--border);
+  list-style: none;
+}
+
+.missedList li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.missedWord {
+  margin-right: 10px;
+  font-family: var(--serif-zh);
+  font-size: 20px;
+}
+
+.summaryActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+@media (max-width: 600px) {
+  .card {
+    padding: 18px 16px;
+  }
+
+  .promptChinese {
+    font-size: 36px;
+  }
+
+  .sentence {
+    font-size: 19px;
+  }
+}

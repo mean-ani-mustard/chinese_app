@@ -8,7 +8,9 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "dict": "node scripts/build-dictionary.mjs"
+    "dict": "node scripts/build-dictionary.mjs",
+    "frequency": "node scripts/build-frequency.mjs",
+    "characters": "node scripts/build-characters.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",
