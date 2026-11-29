@@ -1,5 +1,6 @@
 export type QuizKind = 'word-meaning' | 'meaning-word' | 'fill-gap' | 'word-pinyin'
 export type LookalikeKind = 'shared-parts' | 'shared-character' | 'same-pinyin'
+export type PracticeKind = QuizKind | LookalikeKind | 'tones' | 'mix-up'
 
 export interface ComparisonRow {
   text: string
@@ -18,6 +19,7 @@ export interface Prompt {
 
 interface QuestionBase {
   id: string
+  kind: PracticeKind
   label: string
   instruction: string
   target: string

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CloudApi } from './useAccount.ts'
 import type { CollectionName, ProfileField } from '../lib/firebase.ts'
 
@@ -55,6 +55,36 @@ export function useCloudCollection<T>(
 
   const isCurrent = state.uid === uid
   return [isCurrent ? state.items : [], setItems, isCurrent && state.loaded] as const
+}
+
+const toRecord = <T>(items: readonly T[], idOf: (item: T) => string): Record<string, T> =>
+  Object.fromEntries(items.map((item) => [idOf(item), item]))
+
+// A collection used as a keyed record, like the practice log (a document per day) or the mix-ups
+// (one per pair). Entries keep their identity through the conversion, so each update saves only
+// the entries that changed: one small document per answer, however long the history grows.
+export function useCloudRecord<T>(
+  cloud: CloudApi | null,
+  uid: string | null,
+  name: CollectionName,
+  idOf: (item: T) => string,
+  order: (a: T, b: T) => number,
+  onError: ErrorHandler,
+) {
+  const [items, setItems, loaded] = useCloudCollection(cloud, uid, name, idOf, order, onError)
+  const record = useMemo(() => toRecord(items, idOf), [items, idOf])
+
+  const setRecord = useCallback(
+    (update: Update<Record<string, T>>) =>
+      setItems((current) => {
+        const next =
+          typeof update === 'function' ? (update as (value: Record<string, T>) => Record<string, T>)(toRecord(current, idOf)) : update
+        return Object.values(next)
+      }),
+    [setItems, idOf],
+  )
+
+  return [record, setRecord, loaded] as const
 }
 
 // One field of the account's profile document, such as the tone-pair results.

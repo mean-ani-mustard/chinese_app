@@ -1,7 +1,8 @@
 rules_version = '2';
 
 // Each account's data lives under users/{its uid}: the profile document itself, plus its texts,
-// words and folders. Only the signed-in owner can read or write it; everything else is closed.
+// words, folders, practice log and mix-ups. Only the signed-in owner can read or write it;
+// everything else is closed.
 service cloud.firestore {
   match /databases/{database}/documents {
     match /users/{userId}/{document=**} {

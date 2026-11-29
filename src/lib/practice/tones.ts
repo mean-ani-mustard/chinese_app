@@ -50,6 +50,7 @@ export function toneQuestion(target: PoolWord, ctx: PracticeContext, options: To
   return {
     type: 'tones',
     id: '',
+    kind: 'tones',
     label: options.pairsOnly ? 'Tone pairs' : 'Tones',
     instruction: options.mode === 'hear' ? 'Listen, then pick the tone of each syllable.' : 'Pick the tone of each syllable.',
     target: target.word,

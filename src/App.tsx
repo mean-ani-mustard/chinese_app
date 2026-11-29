@@ -6,13 +6,32 @@ import PasteView from './components/PasteView.tsx'
 import PracticeView from './components/practice/PracticeView.tsx'
 import ReaderView from './components/ReaderView.tsx'
 import SavedWordsView from './components/SavedWordsView.tsx'
+import type { ReviewAnswer } from './components/practice/ReviewSession.tsx'
 import { useAccount } from './hooks/useAccount.ts'
-import { useCloudCollection, useCloudField } from './hooks/useCloudData.ts'
+import { useCloudCollection, useCloudField, useCloudRecord } from './hooks/useCloudData.ts'
+import { useNow } from './hooks/useNow.ts'
 import { useStoredState } from './hooks/useStoredState.ts'
 import { loadDictionary, sharedOtherForm, type Dictionary } from './lib/dictionary.ts'
+import { mixUpKey, recordMix, recordMixResult } from './lib/practice/mixups.ts'
+import { pairKey } from './lib/practice/tones.ts'
+import type { Question } from './lib/practice/types.ts'
+import { addAnswer } from './lib/practiceLog.ts'
+import { isDue, type ReviewState } from './lib/review.ts'
 import { segmentText } from './lib/segment.ts'
 import { readLegacyValue } from './lib/storage.ts'
-import type { Folder, LibraryText, PinyinMode, SavedWord, Settings, ToneStats, View } from './types.ts'
+import type {
+  DayLog,
+  Folder,
+  LibraryText,
+  MixUp,
+  MixUps,
+  PinyinMode,
+  PracticeLog,
+  SavedWord,
+  Settings,
+  ToneStats,
+  View,
+} from './types.ts'
 import styles from './App.module.css'
 
 const DEFAULT_SETTINGS: Settings = { pinyinMode: 'saved', openTextId: null, lastFolderIds: [] }
@@ -45,12 +64,18 @@ function formsOf(word: string, dictionary: Dictionary | null): string[] {
 
 // How account data is keyed and ordered. Defined once here so the sync hooks get stable functions.
 const NO_TONE_STATS: ToneStats = {}
+const NO_PRACTICE_LOG: PracticeLog = {}
+const NO_MIX_UPS: MixUps = {}
 const textId = (text: LibraryText) => text.id
 const wordId = (saved: SavedWord) => saved.word
 const folderId = (folder: Folder) => folder.id
+const dayId = (day: DayLog) => day.date
+const mixUpId = (pair: MixUp) => mixUpKey(...pair.words)
 const byRecentlyOpened = (a: LibraryText, b: LibraryText) => b.openedAt - a.openedAt
 const byNewestSaved = (a: SavedWord, b: SavedWord) => b.savedAt - a.savedAt
 const byCreation = (a: Folder, b: Folder) => (a.createdAt ?? 0) - (b.createdAt ?? 0) || a.name.localeCompare(b.name)
+const byDate = (a: DayLog, b: DayLog) => a.date.localeCompare(b.date)
+const byLastMissed = (a: MixUp, b: MixUp) => a.lastMissed - b.lastMissed
 
 function describeMove(texts: number, words: number): string {
   const parts = [texts && `${texts} text${texts > 1 ? 's' : ''}`, words && `${words} word${words > 1 ? 's' : ''}`]
@@ -72,15 +97,21 @@ export default function App() {
   const deviceWords = useStoredState<SavedWord[]>('savedWords', [], legacyWords)
   const deviceFolders = useStoredState<Folder[]>('folders', [])
   const deviceToneStats = useStoredState<ToneStats>('toneStats', NO_TONE_STATS)
+  const devicePracticeLog = useStoredState<PracticeLog>('practiceLog', NO_PRACTICE_LOG)
+  const deviceMixUps = useStoredState<MixUps>('mixUps', NO_MIX_UPS)
   const accountTexts = useCloudCollection(account.cloud, uid, 'texts', textId, byRecentlyOpened, reportSyncError)
   const accountWords = useCloudCollection(account.cloud, uid, 'words', wordId, byNewestSaved, reportSyncError)
   const accountFolders = useCloudCollection(account.cloud, uid, 'folders', folderId, byCreation, reportSyncError)
   const accountToneStats = useCloudField(account.cloud, uid, 'toneStats', NO_TONE_STATS, reportSyncError)
+  const accountPracticeLog = useCloudRecord(account.cloud, uid, 'practiceLog', dayId, byDate, reportSyncError)
+  const accountMixUps = useCloudRecord(account.cloud, uid, 'mixUps', mixUpId, byLastMissed, reportSyncError)
 
   const [texts, setTexts, textsLoaded] = uid ? accountTexts : deviceTexts
   const [savedWords, setSavedWords, wordsLoaded] = uid ? accountWords : deviceWords
   const [folders, setFolders, foldersLoaded] = uid ? accountFolders : deviceFolders
   const [toneStats, setToneStats, toneStatsLoaded] = uid ? accountToneStats : deviceToneStats
+  const [practiceLog, setPracticeLog, practiceLogLoaded] = uid ? accountPracticeLog : devicePracticeLog
+  const [mixUps, setMixUps, mixUpsLoaded] = uid ? accountMixUps : deviceMixUps
   // Settings such as the pinyin mode and the open text belong to this device, signed in or not.
   const [settings, setSettings, settingsLoaded] = useStoredState<Settings>('settings', DEFAULT_SETTINGS, legacySettings)
 
@@ -93,7 +124,9 @@ export default function App() {
     wordsLoaded &&
     foldersLoaded &&
     settingsLoaded &&
-    toneStatsLoaded
+    toneStatsLoaded &&
+    practiceLogLoaded &&
+    mixUpsLoaded
 
   // After signing in, whatever was saved on this device moves into the account, then the device copy
   // is cleared so nothing is added twice. If the move fails, the device copy stays untouched.
@@ -102,12 +135,27 @@ export default function App() {
   const [deviceWordList, setDeviceWords, deviceWordsLoaded] = deviceWords
   const [deviceFolderList, setDeviceFolders, deviceFoldersLoaded] = deviceFolders
   const [deviceStats, setDeviceToneStats, deviceStatsLoaded] = deviceToneStats
+  const [deviceLog, setDevicePracticeLog, deviceLogLoaded] = devicePracticeLog
+  const [deviceMixUpList, setDeviceMixUps, deviceMixUpsLoaded] = deviceMixUps
   useEffect(() => {
     const cloud = account.cloud
     if (!uid || !cloud || moving.current) return
     if (!deviceTextsLoaded || !deviceWordsLoaded || !deviceFoldersLoaded || !deviceStatsLoaded) return
-    const device = { texts: deviceTextList, words: deviceWordList, folders: deviceFolderList, toneStats: deviceStats }
-    if (!device.texts.length && !device.words.length && !device.folders.length && !Object.keys(device.toneStats).length) return
+    if (!deviceLogLoaded || !deviceMixUpsLoaded) return
+    const device = {
+      texts: deviceTextList,
+      words: deviceWordList,
+      folders: deviceFolderList,
+      toneStats: deviceStats,
+      practiceLog: deviceLog,
+      mixUps: deviceMixUpList,
+    }
+    const hasData =
+      device.texts.length > 0 ||
+      device.words.length > 0 ||
+      device.folders.length > 0 ||
+      [device.toneStats, device.practiceLog, device.mixUps].some((record) => Object.keys(record).length > 0)
+    if (!hasData) return
     moving.current = true
     cloud
       .moveIntoAccount(uid, device)
@@ -117,6 +165,8 @@ export default function App() {
           setDeviceWords([])
           setDeviceFolders([])
           setDeviceToneStats(NO_TONE_STATS)
+          setDevicePracticeLog(NO_PRACTICE_LOG)
+          setDeviceMixUps(NO_MIX_UPS)
           setNotice(`Moved ${describeMove(moved.texts, moved.words)} from this device into your account.`)
         },
         (error: unknown) => reportSyncError(`Couldn't move this device's data into your account: ${String(error)}`),
@@ -131,14 +181,20 @@ export default function App() {
     deviceWordList,
     deviceFolderList,
     deviceStats,
+    deviceLog,
+    deviceMixUpList,
     deviceTextsLoaded,
     deviceWordsLoaded,
     deviceFoldersLoaded,
     deviceStatsLoaded,
+    deviceLogLoaded,
+    deviceMixUpsLoaded,
     setDeviceTexts,
     setDeviceWords,
     setDeviceFolders,
     setDeviceToneStats,
+    setDevicePracticeLog,
+    setDeviceMixUps,
     reportSyncError,
   ])
 
@@ -272,6 +328,8 @@ export default function App() {
     setSavedWords((current) => current.filter((saved) => saved.word !== word))
   }
 
+  // --- Practice ---
+
   const recordTonePair = (pair: string, correct: boolean) => {
     setToneStats((current) => {
       const previous = current[pair] ?? { right: 0, wrong: 0 }
@@ -281,6 +339,31 @@ export default function App() {
       }
     })
   }
+
+  // Every answer goes into the practice log for the Progress page. Picking one Chinese word for
+  // another keeps the pair as a mix-up, and answers in the mix-up drill move that pair's streak.
+  const recordAnswer = (question: Question, correct: boolean, chosen?: string, review?: ReviewAnswer) => {
+    const tonePair = question.type === 'tones' && question.tones.length === 2 ? pairKey(question.tones) : undefined
+    setPracticeLog((current) =>
+      addAnswer(current, { kind: question.kind, correct, tonePair, review: review?.review, newWord: review?.newWord }),
+    )
+    if (tonePair) recordTonePair(tonePair, correct)
+    if (question.type !== 'choice') return
+    if (question.kind === 'mix-up') {
+      const [first, second] = question.options
+      setMixUps((current) => recordMixResult(current, mixUpKey(first.text, second.text), correct))
+    } else if (!correct && chosen && question.options.every((option) => option.chinese)) {
+      const target = question.options[question.answer].text
+      setMixUps((current) => recordMix(current, target, chosen, question.kind))
+    }
+  }
+
+  const recordReview = (word: string, state: ReviewState) => {
+    setSavedWords((current) => current.map((saved) => (saved.word === word ? { ...saved, review: state } : saved)))
+  }
+
+  const now = useNow()
+  const dueCount = useMemo(() => savedWords.filter((saved) => isDue(saved.review, now)).length, [savedWords, now])
 
   // --- Navigation ---
 
@@ -333,8 +416,11 @@ export default function App() {
         savedWords={savedWords}
         folders={folders}
         toneStats={toneStats}
+        practiceLog={practiceLog}
+        mixUps={mixUps}
         initialFolderId={practiceFolderId}
-        onTonePair={recordTonePair}
+        onAnswer={recordAnswer}
+        onReviewed={recordReview}
       />
     ) : (
       status('Loading the dictionary…')
@@ -385,6 +471,7 @@ export default function App() {
         view={view}
         onViewChange={changeView}
         savedCount={savedWords.length}
+        dueCount={dueCount}
         account={account.state}
         onOpenAccount={() => setAccountOpen(true)}
       />

@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import PracticeSession from './PracticeSession.tsx'
+import ProgressView from './ProgressView.tsx'
+import ReviewSession, { type ReviewAnswer } from './ReviewSession.tsx'
 import ToneGrid from './ToneGrid.tsx'
 import { useChineseVoice } from '../../hooks/useChineseVoice.ts'
+import { useNow } from '../../hooks/useNow.ts'
 import { loadCharacters, type CharacterData } from '../../lib/characters.ts'
 import type { Dictionary } from '../../lib/dictionary.ts'
 import {
@@ -12,15 +15,31 @@ import {
   type PracticeContext,
 } from '../../lib/practice/context.ts'
 import { samePinyinQuestion, sharedCharacterQuestion, sharedPartsQuestion } from '../../lib/practice/lookalikes.ts'
+import { activeMixUps, mixUpQuestion } from '../../lib/practice/mixups.ts'
 import { fillGapQuestion, meaningWordQuestion, wordMeaningQuestion, wordPinyinQuestion } from '../../lib/practice/quiz.ts'
 import { buildQuestions } from '../../lib/practice/session.ts'
-import { pairKey, toneQuestion, type ToneMode } from '../../lib/practice/tones.ts'
+import { toneQuestion, type ToneMode } from '../../lib/practice/tones.ts'
 import type { LookalikeKind, Question, QuizKind } from '../../lib/practice/types.ts'
-import type { Folder, SavedWord, ToneStats } from '../../types.ts'
+import { formatInterval, isDue, loadScheduler, type ReviewState, type Scheduler } from '../../lib/review.ts'
+import type { Folder, MixUps, PracticeLog, SavedWord, ToneStats } from '../../types.ts'
 import styles from './Practice.module.css'
 
 type Make = (target: PoolWord, ctx: PracticeContext) => Question | null
-type Card = 'lookalikes' | 'quiz' | 'tones'
+type Card = 'review' | 'mixups' | 'lookalikes' | 'quiz' | 'tones'
+type Session =
+  | { type: 'drill'; title: string; questions: Question[] }
+  | { type: 'review'; targets: PoolWord[]; states: Map<string, ReviewState | undefined>; moreDue: number; round: number }
+
+// Words still being learned come first, then reviews by how overdue they are, then new words in
+// the order they were saved.
+function inReviewOrder(words: SavedWord[]): SavedWord[] {
+  const group = (word: SavedWord) => (!word.review ? 2 : word.review.state === 2 ? 1 : 0)
+  return [...words].sort(
+    (a, b) =>
+      group(a) - group(b) ||
+      (a.review && b.review ? a.review.dueAt - b.review.dueAt : a.savedAt - b.savedAt),
+  )
+}
 
 const LOOKALIKE_TYPES: { kind: LookalikeKind; label: string; example: string; make: Make }[] = [
   { kind: 'shared-parts', label: 'Characters sharing parts', example: '请 情 清 晴', make: sharedPartsQuestion },
@@ -36,14 +55,18 @@ const QUIZ_TYPES: { kind: QuizKind; label: string; make: Make }[] = [
 ]
 
 const LENGTHS = [10, 20, 30]
+const REVIEW_ROUND = 20
 
 interface PracticeViewProps {
   dictionary: Dictionary
   savedWords: SavedWord[]
   folders: Folder[]
   toneStats: ToneStats
+  practiceLog: PracticeLog
+  mixUps: MixUps
   initialFolderId: string | null
-  onTonePair: (pair: string, correct: boolean) => void
+  onAnswer: (question: Question, correct: boolean, chosen?: string, review?: ReviewAnswer) => void
+  onReviewed: (word: string, state: ReviewState) => void
 }
 
 function toggled<T>(set: ReadonlySet<T>, item: T): Set<T> {
@@ -58,9 +81,14 @@ export default function PracticeView({
   savedWords,
   folders,
   toneStats,
+  practiceLog,
+  mixUps,
   initialFolderId,
-  onTonePair,
+  onAnswer,
+  onReviewed,
 }: PracticeViewProps) {
+  const [tab, setTab] = useState<'practice' | 'progress'>('practice')
+  const [scheduler, setScheduler] = useState<Scheduler | null>(null)
   const [source, setSource] = useState(() =>
     initialFolderId ? `saved:${initialFolderId}` : savedWords.length >= 5 ? 'saved:all' : 'common:0',
   )
@@ -70,12 +98,14 @@ export default function PracticeView({
   const [toneMode, setToneMode] = useState<ToneMode>('see')
   const [pairsOnly, setPairsOnly] = useState(false)
   const [focusPairs, setFocusPairs] = useState<Set<string>>(() => new Set())
-  const [session, setSession] = useState<{ title: string; questions: Question[] } | null>(null)
+  const [session, setSession] = useState<Session | null>(null)
   const [message, setMessage] = useState<{ card: Card; text: string } | null>(null)
   const [characters, setCharacters] = useState<CharacterData | null>(null)
   const voice = useChineseVoice()
+  const now = useNow()
 
-  // The character-parts data is only needed here, so it loads when Practice opens.
+  // The character-parts data and the review scheduler are only needed here, so they load when
+  // Practice opens.
   useEffect(() => {
     let active = true
     loadCharacters().then(
@@ -84,10 +114,50 @@ export default function PracticeView({
       },
       () => {},
     )
+    loadScheduler().then(
+      (loaded) => {
+        if (active) setScheduler(loaded)
+      },
+      () => {},
+    )
     return () => {
       active = false
     }
   }, [])
+
+  const savedPool = useMemo(() => savedWordPool(savedWords, dictionary), [savedWords, dictionary])
+  const dueWords = useMemo(
+    () => inReviewOrder(savedWords.filter((saved) => isDue(saved.review, now))),
+    [savedWords, now],
+  )
+  const nextDue = useMemo(() => {
+    const upcoming = savedWords.flatMap((saved) => (saved.review && !isDue(saved.review, now) ? [saved.review.dueAt] : []))
+    return upcoming.length > 0 ? Math.min(...upcoming) : null
+  }, [savedWords, now])
+  const pairs = useMemo(() => activeMixUps(mixUps), [mixUps])
+
+  const startReview = (round: number) => {
+    if (!scheduler) return
+    const batch = dueWords.slice(0, REVIEW_ROUND)
+    setSession({
+      type: 'review',
+      targets: savedWordPool(batch, dictionary),
+      states: new Map(batch.map((saved) => [saved.word, saved.review])),
+      moreDue: dueWords.length - batch.length,
+      round,
+    })
+  }
+
+  const startMixUps = () => {
+    const ctx: PracticeContext = { dictionary, characters, random: Math.random, pool: savedPool }
+    const sentences = new Map(savedWords.map((saved) => [saved.word, saved.sentence]))
+    const questions = pairs
+      .slice(0, REVIEW_ROUND)
+      .flatMap((pair) => mixUpQuestion(pair, ctx, sentences, Math.random() < 0.5) ?? [])
+      .map((question, index) => ({ ...question, id: String(index) }))
+    if (questions.length === 0) return
+    setSession({ type: 'drill', title: 'Your mix-ups', questions })
+  }
 
   const pool = useMemo(() => {
     const [kind, value] = source.split(':')
@@ -119,17 +189,32 @@ export default function PracticeView({
       return
     }
     setMessage(null)
-    setSession({ title, questions })
+    setSession({ type: 'drill', title, questions })
   }
 
-  if (session) {
+  if (session?.type === 'review' && scheduler) {
+    return (
+      <ReviewSession
+        key={session.round}
+        targets={session.targets}
+        states={session.states}
+        ctx={{ dictionary, characters, random: Math.random, pool: savedPool }}
+        scheduler={scheduler}
+        moreDue={session.moreDue}
+        onReviewed={onReviewed}
+        onAnswer={onAnswer}
+        onMore={() => startReview(session.round + 1)}
+        onExit={() => setSession(null)}
+      />
+    )
+  }
+
+  if (session?.type === 'drill') {
     return (
       <PracticeSession
         title={session.title}
         questions={session.questions}
-        onAnswer={(question, correct) => {
-          if (question.type === 'tones' && question.tones.length === 2) onTonePair(pairKey(question.tones), correct)
-        }}
+        onAnswer={onAnswer}
         onExit={() => setSession(null)}
       />
     )
@@ -142,10 +227,94 @@ export default function PracticeView({
       </p>
     )
 
+  const heading = (
+    <div className={styles.pageHeading}>
+      <h1 className={styles.pageTitle}>Practice</h1>
+      <div className="segmented" role="group" aria-label="Practice or progress">
+        <button type="button" aria-pressed={tab === 'practice'} onClick={() => setTab('practice')}>
+          Practice
+        </button>
+        <button type="button" aria-pressed={tab === 'progress'} onClick={() => setTab('progress')}>
+          Progress
+        </button>
+      </div>
+    </div>
+  )
+
+  if (tab === 'progress') {
+    return (
+      <section>
+        {heading}
+        <ProgressView savedWords={savedWords} practiceLog={practiceLog} toneStats={toneStats} mixUps={mixUps} />
+      </section>
+    )
+  }
+
   return (
     <section>
-      <h1 className={styles.pageTitle}>Practice</h1>
+      {heading}
 
+      <div className={styles.featured}>
+        <section className={styles.drillCard} aria-labelledby="review-title">
+          <h2 id="review-title" className={styles.cardTitle}>
+            Review
+          </h2>
+          {dueWords.length > 0 ? (
+            <p className={styles.dueCount}>
+              <span className={styles.dueNumber}>{dueWords.length}</span> word{dueWords.length === 1 ? '' : 's'} due
+            </p>
+          ) : (
+            <p className={styles.cardText}>
+              {savedWords.length === 0
+                ? 'Words you save while reading join your review straight away.'
+                : nextDue
+                  ? `All caught up. Next review in ${formatInterval(nextDue - now)}.`
+                  : 'All caught up.'}
+            </p>
+          )}
+          <p className={styles.cardText}>Each word comes back just before you'd forget it, as one of your drills.</p>
+          {dueWords.length > 0 && (
+            <button type="button" className="btn btn-primary" disabled={!scheduler} onClick={() => startReview(1)}>
+              {scheduler ? `Review ${Math.min(dueWords.length, REVIEW_ROUND)}` : 'Loading…'}
+            </button>
+          )}
+        </section>
+
+        <section className={styles.drillCard} aria-labelledby="mixups-title">
+          <h2 id="mixups-title" className={styles.cardTitle}>
+            Your mix-ups
+          </h2>
+          {pairs.length > 0 ? (
+            <>
+              <ul className={styles.pairList}>
+                {pairs.slice(0, 3).map((pair) => (
+                  <li key={pair.words.join('|')}>
+                    <span lang="zh">{pair.words[0]}</span>
+                    <span aria-hidden="true"> ↔ </span>
+                    <span className="visually-hidden"> and </span>
+                    <span lang="zh">{pair.words[1]}</span>
+                    <span className={styles.pairMisses}>
+                      {pair.misses} miss{pair.misses === 1 ? '' : 'es'}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <p className={styles.cardText}>
+                {pairs.length} pair{pairs.length === 1 ? '' : 's'} to sort out. Three right in a row retires a pair.
+              </p>
+              <button type="button" className="btn btn-primary" onClick={startMixUps}>
+                Practise mix-ups
+              </button>
+            </>
+          ) : (
+            <p className={styles.cardText}>
+              When you take one word for another in any drill, the pair is kept here to practise head to head.
+            </p>
+          )}
+        </section>
+      </div>
+
+      <h2 className={styles.sectionTitle}>Drills</h2>
       <div className={styles.settings}>
         <label className={styles.field}>
           <span className={styles.fieldLabel}>Words from</span>

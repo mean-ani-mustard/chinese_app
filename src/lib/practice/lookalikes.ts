@@ -51,6 +51,7 @@ export function sharedCharacterQuestion(target: PoolWord, ctx: PracticeContext):
   const rest = base.length === 2 ? (side.position === 0 ? 'second character' : 'first character') : 'rest of the word'
   return makeChoice(
     {
+      kind: 'shared-character',
       label: 'Words sharing a character',
       instruction: 'Which word means this?',
       target: target.word,
@@ -74,6 +75,7 @@ export function samePinyinQuestion(target: PoolWord, ctx: PracticeContext): Choi
 
   return makeChoice(
     {
+      kind: 'same-pinyin',
       label: 'Same pinyin keys',
       instruction: 'Which word means this?',
       target: target.word,
@@ -174,6 +176,7 @@ export function sharedPartsQuestion(target: PoolWord, ctx: PracticeContext): Cho
       const meaning = radicalMeaning(info, characters)
       return makeChoice(
         {
+          kind: 'shared-parts',
           label: 'Characters sharing parts',
           instruction: 'Which character completes the word?',
           target: target.word,

@@ -1,8 +1,60 @@
+.pageHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
 .pageTitle {
-  margin: 0 0 16px;
+  margin: 0;
   font-size: 26px;
   font-weight: 600;
   letter-spacing: -0.01em;
+}
+
+.sectionTitle {
+  margin: 28px 0 12px;
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.featured {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
+}
+
+.dueCount {
+  margin: 0;
+  font-size: 15px;
+  color: var(--text-muted);
+}
+
+.dueNumber {
+  margin-right: 4px;
+  font-size: 30px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.pairList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--serif-zh);
+  font-size: 20px;
+}
+
+.pairMisses {
+  margin-left: 10px;
+  font-family: var(--sans);
+  font-size: 13px;
+  color: var(--accent);
 }
 
 .settings {
@@ -548,6 +600,38 @@
   display: block;
   font-size: 13px;
   color: var(--text-muted);
+}
+
+/* Review ratings */
+
+.ratings {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ratingsLabel {
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.ratingButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ratingButtons .btn {
+  flex-direction: column;
+  min-width: 96px;
+  gap: 3px;
+  padding: 9px 16px;
+}
+
+.ratingInterval {
+  font-size: 12px;
+  font-weight: 400;
+  opacity: 0.8;
 }
 
 /* Summary */

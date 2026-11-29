@@ -6,13 +6,22 @@ with the sentence you found them in. Works with simplified and traditional chara
 
 - **Texts:** a library of the texts you paste, with titles.
 - **Words:** your saved words, sorted into folders; a word can be in several folders.
-- **Practice:** drills for telling look-alikes apart (characters sharing parts, words sharing a
-  character, words typed with the same pinyin keys), quizzes on meaning, usage and pinyin, and tone
-  drills by sight or by ear, with per-pair accuracy.
+- **Practice:**
+  - **Review:** spaced repetition with [FSRS](https://github.com/open-spaced-repetition/ts-fsrs),
+    the scheduler Anki uses. Every saved word joins the review, comes back as one of the drills
+    below, and is rated Hard, Good or Easy after a right answer (a wrong one counts as Again).
+  - **Mix-ups:** whenever you pick one Chinese word for another, the pair is kept and drilled head
+    to head until you get it right three times in a row.
+  - **Drills:** telling look-alikes apart (characters sharing parts, words sharing a character,
+    words typed with the same pinyin keys), quizzes on meaning, usage and pinyin, and tone drills
+    by sight or by ear, with per-pair accuracy.
+  - **Progress:** where your words stand, what's due this week, answers per day, accuracy per drill
+    type, and each tone pair before and now.
 
 You can use it without an account: the dictionary and other data are static files, and your texts,
 words and settings are stored in the browser's IndexedDB. Signing in (Google, or email and password)
-keeps texts, words, folders and tone results in your account instead, synced live across devices.
+keeps texts, words, folders, reviews and practice history in your account instead, synced live
+across devices.
 Whatever was saved on the device moves into the account at sign-in. Accounts run on Firebase; for
 now only on the local Firebase emulators, and nothing is deployed.
 
@@ -48,8 +57,10 @@ shows the accounts and the stored data. Data is saved to `emulator-data/` when t
 
 ## Data sources and licenses
 
-The app's own code has no license yet. The data files in `public/` come from three open projects,
-each under its own license; the full texts are in [`LICENSES/`](LICENSES/).
+The app's own code has no license yet. Reviews are scheduled with
+[ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) (MIT), installed from npm. The data
+files in `public/` come from three open projects, each under its own license; the full texts are
+in [`LICENSES/`](LICENSES/).
 
 | File | Source | License |
 | --- | --- | --- |
@@ -75,7 +86,7 @@ Download the source file, then run the matching command from the table above:
 scripts/                         Turn each downloaded data file into a compact JSON file in public/
 src/
   main.tsx                       Entry point: mounts <App /> into index.html
-  App.tsx                        App state: texts, saved words, folders, settings, current view
+  App.tsx                        App state: texts, saved words, folders, practice history, settings, current view
   types.ts                       Shared types
   index.css                      Theme colors, fonts, shared button, chip and tag styles
   hooks/
@@ -83,6 +94,7 @@ src/
     useAccount.ts                Who is signed in; loads Firebase only when needed
     useCloudData.ts              Account data that updates live and saves only what changed
     useChineseVoice.ts           Whether the computer has a Chinese voice for listening drills
+    useNow.ts                    The current time, refreshed every minute, for due counts
   lib/
     storage.ts                   A tiny key-value store on IndexedDB
     firebase.ts                  Everything that talks to Firebase: sign-in, sync, moving device data
@@ -92,7 +104,10 @@ src/
     definitions.ts               Extracts usage labels, measure words and cross-references
     characters.ts                Character parts: radicals and sound parts
     speech.ts                    Text-to-speech with a Chinese voice
-    practice/                    Builds practice questions: look-alikes, quizzes, tones, pinyin checking
+    review.ts                    Spaced repetition: grading a word, its next due date, stages
+    practiceLog.ts               Answers per day, drill type and tone pair
+    progress.ts                  The numbers on the Progress page: stages, forecast, streak, trends
+    practice/                    Builds practice questions: look-alikes, quizzes, tones, mix-ups, pinyin checking
   components/
     Header.tsx                   Top bar with the Texts, Words and Practice tabs and the account button
     AccountDialog.tsx            Sign in, create an account, profile and sign out
@@ -104,7 +119,8 @@ src/
     SavedWordsView.tsx           Saved words with their sentences, filtered by folder
     FolderChips.tsx              Toggle a word's folders, or create one
     DefinitionText.tsx           Renders a definition with its cross-references
-    practice/                    The Practice page, a practice session, questions, tone-pair grid
+    practice/                    The Practice page, review and drill sessions, questions, tone-pair grid,
+                                 and the Progress page with its charts
 tests/                           Automated tests, run with npm test
 LICENSES/                        License texts for the data files
 firebase.json, .firebaserc       Firebase emulator setup for the demo-dushu project

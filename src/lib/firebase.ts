@@ -29,7 +29,10 @@ import {
   type DocumentData,
   type WriteBatch,
 } from 'firebase/firestore'
-import type { Folder, LibraryText, SavedWord, ToneStats } from '../types.ts'
+import { mergeMixUps } from './practice/mixups.ts'
+import { mergeLogs } from './practiceLog.ts'
+import type { ReviewState } from './review.ts'
+import type { DayLog, Folder, LibraryText, MixUp, MixUps, PracticeLog, SavedWord, ToneStats } from '../types.ts'
 
 // For now everything runs on the local Firebase emulators. A "demo-" project exists only there,
 // so these values aren't secret and nothing is sent to Google. A real project comes with deployment.
@@ -109,9 +112,10 @@ export async function updateDisplayName(name: string): Promise<AccountUser | nul
   return toAccountUser(user)
 }
 
-// --- Data: users/{uid}/texts, users/{uid}/words, users/{uid}/folders, plus fields on users/{uid} ---
+// --- Data: users/{uid}/texts, words, folders, practiceLog (a document per day) and mixUps (one per
+// pair), plus fields on users/{uid} ---
 
-export type CollectionName = 'texts' | 'words' | 'folders'
+export type CollectionName = 'texts' | 'words' | 'folders' | 'practiceLog' | 'mixUps'
 export type ProfileField = 'toneStats'
 
 const itemDoc = (uid: string, name: CollectionName, id: string) => doc(db, 'users', uid, name, id)
@@ -177,6 +181,8 @@ export interface DeviceData {
   words: SavedWord[]
   folders: Folder[]
   toneStats: ToneStats
+  practiceLog: PracticeLog
+  mixUps: MixUps
 }
 
 export interface MoveSummary {
@@ -184,14 +190,23 @@ export interface MoveSummary {
   words: number
 }
 
+// When a word was reviewed in both places, the more recent review knows best when it's due.
+function newerReview(a: ReviewState | undefined, b: ReviewState | undefined): ReviewState | undefined {
+  if (!a || !b) return a ?? b
+  return (b.lastReviewAt ?? 0) > (a.lastReviewAt ?? 0) ? b : a
+}
+
 // Adds what was saved on this device to the account. A text already in the account isn't added
 // twice, folders with the same name join ("Idioms" on two devices becomes one), a word saved in
-// both places keeps every folder, and tone results add up.
+// both places keeps every folder and its latest review, and tone results, practice days and
+// mix-ups add up.
 export async function moveIntoAccount(uid: string, device: DeviceData): Promise<MoveSummary> {
-  const [textSnapshot, folderSnapshot, wordSnapshot, profile] = await Promise.all([
+  const [textSnapshot, folderSnapshot, wordSnapshot, logSnapshot, mixUpSnapshot, profile] = await Promise.all([
     getDocs(collection(db, 'users', uid, 'texts')),
     getDocs(collection(db, 'users', uid, 'folders')),
     getDocs(collection(db, 'users', uid, 'words')),
+    getDocs(collection(db, 'users', uid, 'practiceLog')),
+    getDocs(collection(db, 'users', uid, 'mixUps')),
     getDoc(userDoc(uid)),
   ])
   const accountContents = new Set(textSnapshot.docs.map((item) => (item.data() as LibraryText).content))
@@ -216,6 +231,7 @@ export async function moveIntoAccount(uid: string, device: DeviceData): Promise<
       folderIds: [...new Set([...existing.folderIds, ...remap(word.folderIds)])],
       sentence: existing.sentence || word.sentence,
       pinyin: existing.pinyin ?? word.pinyin,
+      review: newerReview(existing.review, word.review),
     }
   })
 
@@ -225,6 +241,16 @@ export async function moveIntoAccount(uid: string, device: DeviceData): Promise<
     toneStats[pair] = { right: previous.right + result.right, wrong: previous.wrong + result.wrong }
   }
 
+  // Only the days and pairs this device has need writing; the account's others stay as they are.
+  const practiceLog = mergeLogs(
+    Object.fromEntries(logSnapshot.docs.map((item) => [item.id, item.data() as DayLog])),
+    device.practiceLog,
+  )
+  const mixUps = mergeMixUps(
+    Object.fromEntries(mixUpSnapshot.docs.map((item) => [item.id, item.data() as MixUp])),
+    device.mixUps,
+  )
+
   // Texts can be large, so each goes in its own write; the small items share batches.
   for (const text of newTexts) await setDoc(itemDoc(uid, 'texts', text.id), text)
   const now = Date.now()
@@ -233,6 +259,10 @@ export async function moveIntoAccount(uid: string, device: DeviceData): Promise<
       batch.set(itemDoc(uid, 'folders', folder.id), { ...folder, createdAt: folder.createdAt ?? now + index }),
     ),
     ...words.map((word) => (batch: WriteBatch) => batch.set(itemDoc(uid, 'words', word.word), word)),
+    ...Object.keys(device.practiceLog).map((date) => (batch: WriteBatch) =>
+      batch.set(itemDoc(uid, 'practiceLog', date), practiceLog[date]),
+    ),
+    ...Object.keys(device.mixUps).map((key) => (batch: WriteBatch) => batch.set(itemDoc(uid, 'mixUps', key), mixUps[key])),
     (batch: WriteBatch) => batch.set(userDoc(uid), { toneStats }, { merge: true }),
   ])
   return { texts: newTexts.length, words: words.length }

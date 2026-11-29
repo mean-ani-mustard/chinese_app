@@ -7,6 +7,7 @@ interface HeaderProps {
   view: View
   onViewChange: (view: View) => void
   savedCount: number
+  dueCount: number
   account: AccountState
   onOpenAccount: () => void
 }
@@ -17,7 +18,7 @@ const TABS: { view: View; label: string }[] = [
   { view: 'practice', label: 'Practice' },
 ]
 
-export default function Header({ view, onViewChange, savedCount, account, onOpenAccount }: HeaderProps) {
+export default function Header({ view, onViewChange, savedCount, dueCount, account, onOpenAccount }: HeaderProps) {
   return (
     <header className={styles.header}>
       <div className={styles.inner}>
@@ -35,6 +36,12 @@ export default function Header({ view, onViewChange, savedCount, account, onOpen
             >
               {tab.label}
               {tab.view === 'words' && <span className={styles.count}>{savedCount}</span>}
+              {tab.view === 'practice' && dueCount > 0 && (
+                <span className={`${styles.count} ${styles.due}`}>
+                  {dueCount}
+                  <span className="visually-hidden"> due for review</span>
+                </span>
+              )}
             </button>
           ))}
         </nav>

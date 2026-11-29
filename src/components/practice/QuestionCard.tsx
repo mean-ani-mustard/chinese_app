@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { cx } from '../../lib/classNames.ts'
 import { checkPinyin } from '../../lib/practice/pinyinAnswer.ts'
 import type { ChoiceQuestion, ComparisonRow, PinyinQuestion, Question, ToneQuestion } from '../../lib/practice/types.ts'
@@ -8,22 +8,25 @@ import styles from './Practice.module.css'
 interface QuestionCardProps {
   question: Question
   isLast: boolean
-  onAnswered: (correct: boolean) => void
+  // `chosen` is the option picked in a multiple-choice question, so mix-ups can be recorded.
+  onAnswered: (correct: boolean, chosen?: string) => void
   onNext: () => void
+  // Replaces the Next button once answered; reviews put their Hard / Good / Easy buttons there.
+  afterAnswer?: (correct: boolean) => ReactNode
 }
 
-export default function QuestionCard({ question, isLast, onAnswered, onNext }: QuestionCardProps) {
+export default function QuestionCard({ question, isLast, onAnswered, onNext, afterAnswer }: QuestionCardProps) {
   const [correct, setCorrect] = useState<boolean | null>(null)
   const nextRef = useRef<HTMLButtonElement>(null)
   // A ref, not state, so two clicks in quick succession can't both count before React re-renders.
   const answeredRef = useRef(false)
   const answered = correct !== null
 
-  const answer = (isCorrect: boolean) => {
+  const answer = (isCorrect: boolean, chosen?: string) => {
     if (answeredRef.current) return
     answeredRef.current = true
     setCorrect(isCorrect)
-    onAnswered(isCorrect)
+    onAnswered(isCorrect, chosen)
   }
 
   // After answering, Enter goes to the next question.
@@ -73,9 +76,13 @@ export default function QuestionCard({ question, isLast, onAnswered, onNext }: Q
           </p>
           {question.note && <p className={styles.note}>{question.note}</p>}
           <Comparison rows={question.comparison} />
-          <button ref={nextRef} type="button" className="btn btn-primary" onClick={onNext}>
-            {isLast ? 'See results' : 'Next'}
-          </button>
+          {afterAnswer ? (
+            afterAnswer(correct)
+          ) : (
+            <button ref={nextRef} type="button" className="btn btn-primary" onClick={onNext}>
+              {isLast ? 'See results' : 'Next'}
+            </button>
+          )}
         </div>
       )}
     </article>
@@ -85,7 +92,7 @@ export default function QuestionCard({ question, isLast, onAnswered, onNext }: Q
 interface AnswerProps<Q> {
   question: Q
   answered: boolean
-  onAnswer: (correct: boolean) => void
+  onAnswer: (correct: boolean, chosen?: string) => void
 }
 
 function ChoiceAnswer({ question, answered, onAnswer }: AnswerProps<ChoiceQuestion>) {
@@ -96,7 +103,7 @@ function ChoiceAnswer({ question, answered, onAnswer }: AnswerProps<ChoiceQuesti
     if (answered || chosenRef.current !== null) return
     chosenRef.current = index
     setChosen(index)
-    onAnswer(index === question.answer)
+    onAnswer(index === question.answer, question.options[index].text)
   }
 
   // Number keys 1–4 pick an option.

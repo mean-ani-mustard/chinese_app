@@ -7,7 +7,7 @@ import styles from './Practice.module.css'
 interface PracticeSessionProps {
   title: string
   questions: Question[]
-  onAnswer: (question: Question, correct: boolean) => void
+  onAnswer: (question: Question, correct: boolean, chosen?: string) => void
   onExit: () => void
 }
 
@@ -87,9 +87,9 @@ export default function PracticeSession({ title, questions, onAnswer, onExit }: 
         key={`${round.number}-${question.id}`}
         question={question}
         isLast={index === total - 1}
-        onAnswered={(correct) => {
+        onAnswered={(correct, chosen) => {
           setResults((current) => [...current, correct])
-          onAnswer(question, correct)
+          onAnswer(question, correct, chosen)
         }}
         onNext={() => setIndex((current) => current + 1)}
       />

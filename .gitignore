@@ -12,8 +12,9 @@ dist
 dist-ssr
 *.local
 
-# Firebase emulators: local test accounts and data, and their logs
+# Firebase emulators: local test accounts and data, half-finished exports, and their logs
 emulator-data/
+firebase-export-*/
 firebase-debug.log*
 firestore-debug.log*
 ui-debug.log*

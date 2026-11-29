@@ -15,7 +15,7 @@ import {
   type PracticeContext,
 } from './context.ts'
 import { shuffle } from './random.ts'
-import type { ChoiceQuestion, PinyinQuestion, Prompt } from './types.ts'
+import type { ChoiceQuestion, PinyinQuestion, Prompt, QuizKind } from './types.ts'
 
 // Look-alikes make the best wrong answers; other words from the same pool fill any gaps.
 function* alternativeWords(target: PoolWord, ctx: PracticeContext): Generator<string> {
@@ -39,7 +39,14 @@ function* alternativeWords(target: PoolWord, ctx: PracticeContext): Generator<st
   }
 }
 
-function wordChoice(target: PoolWord, ctx: PracticeContext, label: string, instruction: string, prompt: Prompt) {
+function wordChoice(
+  target: PoolWord,
+  ctx: PracticeContext,
+  kind: QuizKind,
+  label: string,
+  instruction: string,
+  prompt: Prompt,
+) {
   const { dictionary } = ctx
   const script = targetScript(target)
   const wrong: ChoiceItem[] = []
@@ -53,19 +60,19 @@ function wordChoice(target: PoolWord, ctx: PracticeContext, label: string, instr
     option: { text: target.word, chinese: true },
     row: comparisonRow(target.word, true, dictionary, target.entry),
   }
-  return makeChoice({ label, instruction, target: target.word, prompt }, correct, wrong, ctx.random)
+  return makeChoice({ kind, label, instruction, target: target.word, prompt }, correct, wrong, ctx.random)
 }
 
 export function meaningWordQuestion(target: PoolWord, ctx: PracticeContext): ChoiceQuestion | null {
   const meaning = shortMeaning(target.word, target.entry)
   if (!meaning) return null
-  return wordChoice(target, ctx, 'Meaning → word', 'Which word means this?', { meaning })
+  return wordChoice(target, ctx, 'meaning-word', 'Meaning → word', 'Which word means this?', { meaning })
 }
 
 export function fillGapQuestion(target: PoolWord, ctx: PracticeContext): ChoiceQuestion | null {
   const sentence = sentencePrompt(target)
   if (!sentence) return null
-  return wordChoice(target, ctx, 'Fill the gap', 'Which word fills the gap?', {
+  return wordChoice(target, ctx, 'fill-gap', 'Fill the gap', 'Which word fills the gap?', {
     sentence,
     meaning: shortMeaning(target.word, target.entry),
   })
@@ -87,7 +94,13 @@ export function wordMeaningQuestion(target: PoolWord, ctx: PracticeContext): Cho
   }
   if (wrong.length < 2) return null
   return makeChoice(
-    { label: 'Word → meaning', instruction: 'What does this word mean?', target: target.word, prompt: { chinese: target.word } },
+    {
+      kind: 'word-meaning',
+      label: 'Word → meaning',
+      instruction: 'What does this word mean?',
+      target: target.word,
+      prompt: { chinese: target.word },
+    },
     { option: { text: meaning, chinese: false }, row: comparisonRow(target.word, true, dictionary, target.entry) },
     wrong,
     ctx.random,
@@ -103,6 +116,7 @@ export function wordPinyinQuestion(target: PoolWord, ctx: PracticeContext): Piny
   return {
     type: 'pinyin',
     id: '',
+    kind: 'word-pinyin',
     label: 'Word → pinyin',
     instruction: 'Type the pinyin with tones, as numbers (xue2xi2) or marks (xuéxí).',
     target: target.word,

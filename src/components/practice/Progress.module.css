@@ -1,0 +1,594 @@
+/* Chart colours: one purple ramp at the app's primary hue (OKLCH 305°), checked with the dataviz
+   palette validator against the white card surface. The word stages use 300 → 400 → 500 → 650 as
+   an ordinal ramp; single-series bars use 500; before/after dots use 300 and 600. The app has no
+   dark theme yet, so these are light-only. */
+.progress {
+  --purple-100: #eee2fe;
+  --purple-200: #d8c3f3;
+  --purple-300: #b796de;
+  --purple-400: #9869c9;
+  --purple-500: #7846a9;
+  --purple-600: #5d298a;
+  --purple-650: #511a7c;
+  --chart-grid: #eee8de;
+  --chart-axis: #d3c9b8;
+  --ink-on-light: #1c1a22;
+  --ink-on-dark: #ffffff;
+
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
+}
+
+/* Stat tiles */
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.tileLabel {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.tileValue {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.tileDetail {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* Chart frame */
+
+.figure {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 16px 18px 18px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.figureHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.figureTitle {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.figureCaption {
+  margin: -4px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.empty {
+  margin: 8px 0;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.tableWrap {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.table th,
+.table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--chart-grid);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.table thead th {
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.table tbody th {
+  font-weight: 500;
+}
+
+.table .numeric {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Readout on hover and keyboard focus */
+
+.tip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 4px 14px rgba(28, 26, 34, 0.12);
+  font-size: 12px;
+  line-height: 1.35;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.tipStart {
+  left: 0;
+}
+
+.tipCenter {
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.tipEnd {
+  right: 0;
+}
+
+.tipValue {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.tipLine {
+  color: var(--text-muted);
+}
+
+/* Columns */
+
+.columnChart {
+  position: relative;
+  padding-top: 18px;
+}
+
+.plot {
+  position: relative;
+  margin-left: 34px;
+}
+
+.gridline {
+  position: absolute;
+  right: 0;
+  left: 0;
+  border-top: 1px solid var(--chart-grid);
+}
+
+.baseline {
+  border-top-color: var(--chart-axis);
+}
+
+.tick {
+  position: absolute;
+  top: 0;
+  right: 100%;
+  padding-right: 8px;
+  transform: translateY(-50%);
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.columns {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  border-radius: 4px;
+}
+
+.columns:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 4px;
+}
+
+/* The whole slot, full height, is the hover target: bigger than the bar itself. */
+.slot {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  align-items: flex-end;
+  justify-content: center;
+  min-width: 0;
+  height: 100%;
+}
+
+.column {
+  position: relative;
+  width: min(24px, 64%);
+  min-height: 2px;
+  border-radius: 4px 4px 0 0;
+  background: var(--purple-500);
+  transition: background-color 120ms ease;
+}
+
+.columnActive {
+  background: var(--purple-400);
+}
+
+.capLabel {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  padding-bottom: 3px;
+  transform: translateX(-50%);
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.axis {
+  display: flex;
+  height: 16px;
+  margin: 6px 0 0 34px;
+}
+
+.axisSlot {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.axisLabel {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* One whole in parts: a tall segmented bar */
+
+.segments {
+  display: flex;
+  height: 28px;
+}
+
+.segment {
+  position: relative;
+  display: flex;
+  flex-basis: 0;
+  flex-shrink: 1;
+  align-items: center;
+  min-width: 2px;
+  border-radius: 4px;
+  outline: none;
+}
+
+.segmentActive {
+  filter: brightness(1.12);
+}
+
+.segment:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--primary);
+}
+
+.segmentLabel {
+  padding: 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.legendValue {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Ratios, one per row: name, bar, figure; the bar drops under the name when the frame is narrow */
+
+.meters {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.meterRow {
+  display: grid;
+  grid-template-columns: 12rem minmax(60px, 1fr) 8.5rem;
+  grid-template-areas: 'name bar figure';
+  align-items: center;
+  gap: 4px 14px;
+  padding: 5px 6px;
+  border-radius: 6px;
+  font-size: 14px;
+}
+
+.meterRow:hover {
+  background: var(--hover-tint);
+}
+
+.meterName {
+  grid-area: name;
+}
+
+.meterTrack {
+  grid-area: bar;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--purple-100);
+}
+
+.meterFill {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--purple-500);
+}
+
+.meterFigure {
+  grid-area: figure;
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.meterDetail {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+@container (max-width: 520px) {
+  .meterRow {
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      'name figure'
+      'bar bar';
+  }
+}
+
+/* Before and after, one per row */
+
+.dumbbellRows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dumbbellRow {
+  position: relative;
+  display: grid;
+  grid-template-columns: 3.5rem minmax(80px, 1fr) 7.5rem;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  font-size: 14px;
+}
+
+.dumbbellRows .dumbbellRow:hover {
+  background: var(--hover-tint);
+}
+
+.dumbbellScale {
+  padding-top: 8px;
+  padding-bottom: 0;
+}
+
+.scaleTrack {
+  position: relative;
+  height: 14px;
+  margin: 0 6px;
+}
+
+.scaleTrack span {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.dumbbellName {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Hairlines at 0, 50 and 100%; inset so dots at either end stay inside the row. */
+.dumbbellTrack {
+  position: relative;
+  height: 18px;
+  margin: 0 6px;
+  background:
+    linear-gradient(var(--chart-grid), var(--chart-grid)) 0 0 / 1px 100% no-repeat,
+    linear-gradient(var(--chart-grid), var(--chart-grid)) 50% 0 / 1px 100% no-repeat,
+    linear-gradient(var(--chart-grid), var(--chart-grid)) 100% 0 / 1px 100% no-repeat;
+}
+
+.dumbbellLink {
+  position: absolute;
+  top: 8px;
+  height: 2px;
+  background: var(--purple-200);
+}
+
+.dot {
+  position: absolute;
+  top: 4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--surface);
+  transform: translateX(-50%);
+}
+
+.dotBefore {
+  background: var(--purple-300);
+}
+
+.dotAfter {
+  background: var(--purple-600);
+}
+
+.legendDot {
+  position: static;
+  transform: none;
+}
+
+.dumbbellFigure {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Mix-ups */
+
+.mixList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mixRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 14px;
+  padding: 5px 6px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.mixRow:hover {
+  background: var(--hover-tint);
+}
+
+.mixWords {
+  font-family: var(--serif-zh);
+  font-size: 19px;
+}
+
+.mixMisses {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.mixStreak {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+}
+
+.pips {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.pip {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--purple-100);
+}
+
+.pipOn {
+  background: var(--purple-500);
+}
+
+.mixFooter {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}

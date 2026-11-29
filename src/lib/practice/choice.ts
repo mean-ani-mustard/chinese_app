@@ -6,7 +6,7 @@ export interface ChoiceItem {
   row: ComparisonRow
 }
 
-type ChoiceDetails = Pick<ChoiceQuestion, 'label' | 'instruction' | 'target' | 'prompt' | 'note'>
+type ChoiceDetails = Pick<ChoiceQuestion, 'kind' | 'label' | 'instruction' | 'target' | 'prompt' | 'note'>
 
 // Shuffles the options and keeps the comparison table in the same order as the buttons.
 export function makeChoice(
