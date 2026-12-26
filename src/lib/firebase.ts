@@ -29,22 +29,23 @@ import {
   type DocumentData,
   type WriteBatch,
 } from 'firebase/firestore'
+import { firebaseConfig, usesEmulators } from './firebaseConfig.ts'
 import { mergeMixUps } from './practice/mixups.ts'
 import { mergeLogs } from './practiceLog.ts'
 import type { ReviewState } from './review.ts'
 import type { DayLog, Folder, LibraryText, MixUp, MixUps, PracticeLog, SavedWord, ToneStats } from '../types.ts'
 
-// For now everything runs on the local Firebase emulators. A "demo-" project exists only there,
-// so these values aren't secret and nothing is sent to Google. A real project comes with deployment.
-const app = initializeApp({ apiKey: 'demo-api-key', authDomain: 'demo-dushu.firebaseapp.com', projectId: 'demo-dushu' })
+const app = initializeApp(firebaseConfig)
 const auth = getAuth(app)
 const db = initializeFirestore(app, {
   // Keeps a copy of the account's data in the browser, so reading and saving also work offline.
   localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
   ignoreUndefinedProperties: true,
 })
-connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
-connectFirestoreEmulator(db, '127.0.0.1', 8080)
+if (usesEmulators) {
+  connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
+  connectFirestoreEmulator(db, '127.0.0.1', 8080)
+}
 
 export interface AccountUser {
   uid: string

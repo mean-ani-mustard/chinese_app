@@ -1,3 +1,4 @@
+import { msg } from '../../i18n/i18n.ts'
 import { otherParts, type CharacterData, type CharacterInfo } from '../characters.ts'
 import type { Dictionary } from '../dictionary.ts'
 import { toToneMarks } from '../pinyin.ts'
@@ -48,15 +49,18 @@ export function sharedCharacterQuestion(target: PoolWord, ctx: PracticeContext):
 
   const side = sides[Math.floor(random() * sides.length)]
   const shared = Array.from(target.word)[side.position]
-  const rest = base.length === 2 ? (side.position === 0 ? 'second character' : 'first character') : 'rest of the word'
+  const note =
+    side.position === 0
+      ? msg(base.length === 2 ? 'note.sharedStartSecond' : 'note.sharedStartRest', { shared })
+      : msg(base.length === 2 ? 'note.sharedEndFirst' : 'note.sharedEndRest', { shared })
   return makeChoice(
     {
       kind: 'shared-character',
-      label: 'Words sharing a character',
-      instruction: 'Which word means this?',
+      label: msg('kind.shared-character'),
+      instruction: msg('quiz.whichWordMeans'),
       target: target.word,
       prompt: { meaning: shortMeaning(target.word, target.entry), sentence: sentencePrompt(target) },
-      note: `All of these ${side.position === 0 ? 'start' : 'end'} with ${shared}. The ${rest} makes the difference.`,
+      note,
     },
     wordItem(target.word, true, target, dictionary),
     sample(side.words, 3, random).map((word) => wordItem(word, false, target, dictionary)),
@@ -76,11 +80,11 @@ export function samePinyinQuestion(target: PoolWord, ctx: PracticeContext): Choi
   return makeChoice(
     {
       kind: 'same-pinyin',
-      label: 'Same pinyin keys',
-      instruction: 'Which word means this?',
+      label: msg('kind.same-pinyin'),
+      instruction: msg('quiz.whichWordMeans'),
       target: target.word,
       prompt: { keys, meaning: shortMeaning(target.word, target.entry), sentence: sentencePrompt(target) },
-      note: `On a pinyin keyboard all of these are typed “${keys}”. Only the meaning tells them apart, and sometimes the tones.`,
+      note: msg('note.samePinyin', { keys }),
     },
     wordItem(target.word, true, target, dictionary),
     sample(words, 3, random).map((word) => wordItem(word, false, target, dictionary)),
@@ -177,16 +181,18 @@ export function sharedPartsQuestion(target: PoolWord, ctx: PracticeContext): Cho
       return makeChoice(
         {
           kind: 'shared-parts',
-          label: 'Characters sharing parts',
-          instruction: 'Which character completes the word?',
+          label: msg('kind.shared-parts'),
+          instruction: msg('quiz.whichCompletes'),
           target: target.word,
           prompt: {
             chinese: contextCharacters.map((c, i) => (i === context.position ? '＿' : c)).join(''),
             meaning: context.meaning,
           },
           note: group.bySound
-            ? `These all share ${group.part}, the part that hints at the sound. The radical tells them apart: it hints at the meaning.`
-            : `These all share the radical ${group.part}${meaning ? ` (${meaning})` : ''}. The other part tells them apart.`,
+            ? msg('note.sharedSound', { part: group.part })
+            : meaning
+              ? msg('note.sharedRadicalMeaning', { part: group.part, meaning })
+              : msg('note.sharedRadical', { part: group.part }),
         },
         characterItem(character, true, ctx, characters),
         sample(candidates, 3, random).map((other) => characterItem(other, false, ctx, characters)),

@@ -555,6 +555,7 @@
 }
 
 .mixWords {
+  white-space: nowrap;
   font-family: var(--serif-zh);
   font-size: 19px;
 }
@@ -591,4 +592,17 @@
   margin: 4px 0 0;
   font-size: 13px;
   color: var(--text-muted);
+}
+
+/* On a phone the counts go under the pair, since the two together don't fit on one line. */
+@media (max-width: 480px) {
+  .mixRow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 16px;
+  }
+
+  .mixWords {
+    flex-basis: 100%;
+  }
 }

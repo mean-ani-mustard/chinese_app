@@ -7,7 +7,6 @@ import {
   dayStreak,
   drillResults,
   forecast,
-  formatCount,
   retiredMixUps,
   stageCounts,
   summarize,
@@ -82,8 +81,8 @@ test('drills and tone pairs come weakest first, and tone pairs compare before wi
     'fill-gap': { right: 0, wrong: 0 },
   })
   assert.deepEqual(
-    drills.map((drill) => drill.name),
-    ['Same pinyin keys', 'Tones'],
+    drills.map((drill) => drill.kind),
+    ['same-pinyin', 'tones'],
     'unpractised drills are left out',
   )
 
@@ -100,12 +99,9 @@ test('drills and tone pairs come weakest first, and tone pairs compare before wi
   assert.deepEqual(threeThree?.before, { right: 0, wrong: 5 }, 'before is everything outside the period')
 })
 
-test('retired mix-ups are counted, and big numbers shorten', () => {
+test('retired mix-ups are counted', () => {
   const key = mixUpKey('权利', '权力')
   let mixUps = recordMix({}, '权利', '权力', 'same-pinyin', now)
   for (let i = 0; i < 3; i++) mixUps = recordMixResult(mixUps, key, true, now)
   assert.equal(retiredMixUps(mixUps), 1)
-
-  assert.equal(formatCount(1284), '1,284')
-  assert.equal(formatCount(12_900), '12.9K')
 })

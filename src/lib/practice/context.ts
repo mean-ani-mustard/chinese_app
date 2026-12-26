@@ -21,10 +21,11 @@ export interface PracticeContext {
   pool: PoolWord[]
 }
 
+// Bands of the frequency list; the Practice page names them ("Common words: top 2,000").
 export const COMMON_BANDS = [
-  { label: 'Common words: top 2,000', from: 0, to: 2000 },
-  { label: 'Common words: 2,000–6,000', from: 2000, to: 6000 },
-  { label: 'Less common: 6,000–15,000', from: 6000, to: 15000 },
+  { from: 0, to: 2000 },
+  { from: 2000, to: 6000 },
+  { from: 6000, to: 15000 },
 ]
 
 const HAN_ONLY = /^\p{Script=Han}+$/u

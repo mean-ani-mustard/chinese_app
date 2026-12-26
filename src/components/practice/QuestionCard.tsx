@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import Characters from '../writing/Characters.tsx'
+import { rich, useI18n } from '../../i18n/context.ts'
+import type { MessageKey } from '../../i18n/i18n.ts'
 import { cx } from '../../lib/classNames.ts'
 import { checkPinyin } from '../../lib/practice/pinyinAnswer.ts'
 import type { ChoiceQuestion, ComparisonRow, PinyinQuestion, Question, ToneQuestion } from '../../lib/practice/types.ts'
@@ -16,6 +19,8 @@ interface QuestionCardProps {
 }
 
 export default function QuestionCard({ question, isLast, onAnswered, onNext, afterAnswer }: QuestionCardProps) {
+  const i18n = useI18n()
+  const { t, tm } = i18n
   const [correct, setCorrect] = useState<boolean | null>(null)
   const nextRef = useRef<HTMLButtonElement>(null)
   // A ref, not state, so two clicks in quick succession can't both count before React re-renders.
@@ -41,14 +46,12 @@ export default function QuestionCard({ question, isLast, onAnswered, onNext, aft
 
   return (
     <article className={styles.card}>
-      <p className={styles.label}>{question.label}</p>
-      <h2 className={styles.instruction}>{question.instruction}</h2>
+      <p className={styles.label}>{tm(question.label)}</p>
+      <h2 className={styles.instruction}>{tm(question.instruction)}</h2>
 
       <div className={styles.prompt}>
         {prompt.keys && (
-          <p className={styles.keys}>
-            You type <kbd>{prompt.keys}</kbd>
-          </p>
+          <p className={styles.keys}>{rich(i18n, 'question.youType', { keys: <kbd>{prompt.keys}</kbd> })}</p>
         )}
         {prompt.chinese && (
           <p className={styles.promptChinese} lang="zh">
@@ -72,15 +75,15 @@ export default function QuestionCard({ question, isLast, onAnswered, onNext, aft
       {answered && (
         <div className={cx(styles.feedback, correct ? styles.feedbackRight : styles.feedbackWrong)}>
           <p className={styles.verdict} role="status">
-            {correct ? 'Correct' : `Not quite. The answer is ${answerText ?? question.target}.`}
+            {correct ? t('question.correct') : t('question.notQuite', { answer: answerText ?? question.target })}
           </p>
-          {question.note && <p className={styles.note}>{question.note}</p>}
+          {question.note && <p className={styles.note}>{tm(question.note)}</p>}
           <Comparison rows={question.comparison} />
           {afterAnswer ? (
             afterAnswer(correct)
           ) : (
             <button ref={nextRef} type="button" className="btn btn-primary" onClick={onNext}>
-              {isLast ? 'See results' : 'Next'}
+              {isLast ? t('question.seeResults') : t('common.next')}
             </button>
           )}
         </div>
@@ -145,19 +148,20 @@ function ChoiceAnswer({ question, answered, onAnswer }: AnswerProps<ChoiceQuesti
 }
 
 function PinyinAnswer({ question, answered, onAnswer }: AnswerProps<PinyinQuestion>) {
+  const { t } = useI18n()
   const [input, setInput] = useState('')
-  const [hint, setHint] = useState('')
+  const [hint, setHint] = useState<MessageKey | null>(null)
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (answered) return
     if (!input.trim()) {
-      setHint('Type the pinyin first.')
+      setHint('question.typePinyinFirst')
       return
     }
     const verdict = checkPinyin(input, question.accepted)
     if (verdict === 'no-tones') {
-      setHint('Add the tones: numbers like xue2xi2, or marks like xuéxí.')
+      setHint('question.addTones')
       return
     }
     onAnswer(verdict === 'correct')
@@ -170,41 +174,42 @@ function PinyinAnswer({ question, answered, onAnswer }: AnswerProps<PinyinQuesti
         value={input}
         onChange={(event) => {
           setInput(event.target.value)
-          setHint('')
+          setHint(null)
         }}
         autoFocus
         readOnly={answered}
         placeholder="xue2xi2"
-        aria-label="Pinyin with tones"
+        aria-label={t('question.pinyinLabel')}
         autoCapitalize="off"
         autoCorrect="off"
         spellCheck={false}
       />
       {!answered && (
         <button type="submit" className="btn btn-primary">
-          Check
+          {t('question.check')}
         </button>
       )}
       {hint && (
         <p className={styles.inputHint} role="alert">
-          {hint}
+          {t(hint)}
         </p>
       )}
     </form>
   )
 }
 
-const TONES = [
-  { tone: 1, mark: 'ā', name: '1st tone, high and level' },
-  { tone: 2, mark: 'á', name: '2nd tone, rising' },
-  { tone: 3, mark: 'ǎ', name: '3rd tone, dipping' },
-  { tone: 4, mark: 'à', name: '4th tone, falling' },
-  { tone: 5, mark: 'a', name: 'Neutral tone' },
+const TONES: { tone: number; mark: string; name: MessageKey }[] = [
+  { tone: 1, mark: 'ā', name: 'tone.1' },
+  { tone: 2, mark: 'á', name: 'tone.2' },
+  { tone: 3, mark: 'ǎ', name: 'tone.3' },
+  { tone: 4, mark: 'à', name: 'tone.4' },
+  { tone: 5, mark: 'a', name: 'tone.5' },
 ]
 
 function ToneAnswer({ question, answered, onAnswer }: AnswerProps<ToneQuestion>) {
+  const { t } = useI18n()
   const [picks, setPicks] = useState<(number | null)[]>(() => question.syllables.map(() => null))
-  const [hint, setHint] = useState('')
+  const [hint, setHint] = useState(false)
   const listening = question.speak !== undefined
 
   // Say the word as soon as a listening question appears, and stop if the question goes away mid-word.
@@ -217,12 +222,12 @@ function ToneAnswer({ question, answered, onAnswer }: AnswerProps<ToneQuestion>)
   const pick = (syllable: number, tone: number) => {
     if (answered) return
     setPicks((current) => current.map((value, i) => (i === syllable ? tone : value)))
-    setHint('')
+    setHint(false)
   }
 
   const check = () => {
     if (picks.some((value) => value === null)) {
-      setHint('Pick a tone for every syllable.')
+      setHint(true)
       return
     }
     onAnswer(picks.every((value, i) => value === question.tones[i]))
@@ -232,7 +237,7 @@ function ToneAnswer({ question, answered, onAnswer }: AnswerProps<ToneQuestion>)
     <div className={styles.toneAnswer}>
       {listening && (
         <button type="button" className="btn" onClick={() => speakChinese(question.speak ?? '')}>
-          ▶ Play again
+          {t('question.playAgain')}
         </button>
       )}
       {question.syllables.map((syllable, s) => (
@@ -240,7 +245,7 @@ function ToneAnswer({ question, answered, onAnswer }: AnswerProps<ToneQuestion>)
           <span className={styles.syllable} lang="zh">
             {listening && !answered ? s + 1 : syllable}
           </span>
-          <div className={styles.toneButtons} role="group" aria-label={`Tone of syllable ${s + 1}`}>
+          <div className={styles.toneButtons} role="group" aria-label={t('question.toneOfSyllable', { number: s + 1 })}>
             {TONES.map(({ tone, mark, name }) => (
               <button
                 key={tone}
@@ -251,8 +256,8 @@ function ToneAnswer({ question, answered, onAnswer }: AnswerProps<ToneQuestion>)
                   answered && picks[s] === tone && tone !== question.tones[s] && styles.toneWrong,
                 )}
                 aria-pressed={picks[s] === tone}
-                aria-label={name}
-                title={name}
+                aria-label={t(name)}
+                title={t(name)}
                 disabled={answered}
                 onClick={() => pick(s, tone)}
               >
@@ -265,12 +270,12 @@ function ToneAnswer({ question, answered, onAnswer }: AnswerProps<ToneQuestion>)
       ))}
       {!answered && (
         <button type="button" className="btn btn-primary" onClick={check}>
-          Check
+          {t('question.check')}
         </button>
       )}
       {hint && (
         <p className={styles.inputHint} role="alert">
-          {hint}
+          {t('question.pickEveryTone')}
         </p>
       )}
     </div>
@@ -282,8 +287,8 @@ function Comparison({ rows }: { rows: ComparisonRow[] }) {
     <ul className={styles.comparison}>
       {rows.map((row) => (
         <li key={row.text} className={cx(styles.compareRow, row.isAnswer && styles.compareAnswer)}>
-          <span className={styles.compareText} lang="zh">
-            {row.text}
+          <span className={styles.compareText}>
+            <Characters text={row.text} />
           </span>
           <span className={styles.compareDetails}>
             <span className={styles.comparePinyin}>{row.pinyin}</span> {row.meaning}

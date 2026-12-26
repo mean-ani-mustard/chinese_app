@@ -7,13 +7,6 @@ import type { DayLog, MixUps, PracticeLog, SavedWord, Tally, ToneStats } from '.
 const DAY = 86_400_000
 const NONE: Tally = { right: 0, wrong: 0 }
 
-const whole = new Intl.NumberFormat('en')
-const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 })
-
-// In full under 10,000 (1,284), compact from there (12.9K).
-export const formatCount = (value: number) => (value < 10_000 ? whole.format(value) : compact.format(value))
-export const formatPercent = (ratio: number) => `${Math.round(ratio * 100)}%`
-
 export const answerCount = (tally: Tally) => tally.right + tally.wrong
 export const accuracyOf = (tally: Tally): number | null => (answerCount(tally) > 0 ? tally.right / answerCount(tally) : null)
 
@@ -122,29 +115,17 @@ export function activity(log: PracticeLog, days: number, now = Date.now()): Acti
   return bars
 }
 
+// The page names each drill from its kind, in the interface language.
 export interface DrillResult {
   kind: string
-  name: string
   tally: Tally
-}
-
-export const DRILL_NAMES: Record<string, string> = {
-  'word-meaning': 'Word → meaning',
-  'meaning-word': 'Meaning → word',
-  'fill-gap': 'Fill the gap',
-  'word-pinyin': 'Word → pinyin',
-  'shared-parts': 'Characters sharing parts',
-  'shared-character': 'Words sharing a character',
-  'same-pinyin': 'Same pinyin keys',
-  tones: 'Tones',
-  'mix-up': 'Mix-ups',
 }
 
 // Weakest first, since that's where practice pays off most.
 export function drillResults(kinds: Record<string, Tally>): DrillResult[] {
   return Object.entries(kinds)
     .filter(([, tally]) => answerCount(tally) > 0)
-    .map(([kind, tally]) => ({ kind, name: DRILL_NAMES[kind] ?? kind, tally }))
+    .map(([kind, tally]) => ({ kind, tally }))
     .sort(
       (a, b) =>
         weakestFirst(reliableAccuracy(a.tally), reliableAccuracy(b.tally)) || answerCount(b.tally) - answerCount(a.tally),

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import QuestionCard from './QuestionCard.tsx'
+import { useI18n } from '../../i18n/context.ts'
 import { shuffle } from '../../lib/practice/random.ts'
 import type { Question } from '../../lib/practice/types.ts'
 import styles from './Practice.module.css'
@@ -12,6 +13,7 @@ interface PracticeSessionProps {
 }
 
 export default function PracticeSession({ title, questions, onAnswer, onExit }: PracticeSessionProps) {
+  const { t } = useI18n()
   const [round, setRound] = useState({ number: 1, questions })
   const [results, setResults] = useState<boolean[]>([])
   const [index, setIndex] = useState(0)
@@ -23,14 +25,12 @@ export default function PracticeSession({ title, questions, onAnswer, onExit }: 
     return (
       <section className={styles.summary}>
         <p className={styles.label}>{title}</p>
-        <h1 className={styles.summaryScore}>
-          {score} of {total} right
-        </h1>
+        <h1 className={styles.summaryScore}>{t('session.score', { score, total })}</h1>
         {missed.length === 0 ? (
-          <p className={styles.summaryText}>Every answer right.</p>
+          <p className={styles.summaryText}>{t('session.allRight')}</p>
         ) : (
           <>
-            <p className={styles.summaryText}>Worth another look:</p>
+            <p className={styles.summaryText}>{t('session.worthAnother')}</p>
             <ul className={styles.missedList}>
               {missed.map((question) => {
                 const row = question.comparison.find((item) => item.isAnswer)
@@ -57,11 +57,11 @@ export default function PracticeSession({ title, questions, onAnswer, onExit }: 
                 setIndex(0)
               }}
             >
-              Practise the {missed.length} you missed
+              {t('session.practiseMissed', { count: missed.length })}
             </button>
           )}
           <button type="button" className="btn" onClick={onExit}>
-            Back to Practice
+            {t('session.backToPractice')}
           </button>
         </div>
       </section>
@@ -73,11 +73,11 @@ export default function PracticeSession({ title, questions, onAnswer, onExit }: 
     <section>
       <div className={styles.sessionBar}>
         <button type="button" className="btn btn-ghost btn-small" onClick={onExit}>
-          ← End
+          {t('session.end')}
         </button>
         <span className={styles.sessionTitle}>{title}</span>
         <span className={styles.sessionProgress}>
-          {index + 1} of {total} · {score} right
+          {t('session.progressScore', { position: index + 1, total, score })}
         </span>
       </div>
       <div className={styles.progressTrack} aria-hidden="true">

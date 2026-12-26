@@ -1,5 +1,7 @@
 import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import WordPanel from './WordPanel.tsx'
+import { useI18n } from '../i18n/context.ts'
+import type { MessageKey } from '../i18n/i18n.ts'
 import { cx } from '../lib/classNames.ts'
 import type { Dictionary } from '../lib/dictionary.ts'
 import { toToneMarks } from '../lib/pinyin.ts'
@@ -7,10 +9,10 @@ import { sentenceAround, type Paragraph } from '../lib/segment.ts'
 import type { Folder, PinyinMode, SavedWord } from '../types.ts'
 import styles from './ReaderView.module.css'
 
-const PINYIN_MODES: { value: PinyinMode; label: string }[] = [
-  { value: 'off', label: 'Off' },
-  { value: 'saved', label: 'Saved words' },
-  { value: 'all', label: 'All' },
+const PINYIN_MODES: { value: PinyinMode; label: MessageKey }[] = [
+  { value: 'off', label: 'reader.pinyinOff' },
+  { value: 'saved', label: 'reader.pinyinSaved' },
+  { value: 'all', label: 'reader.pinyinAll' },
 ]
 
 interface Position {
@@ -53,6 +55,7 @@ export default function ReaderView({
   onEdit,
   onBack,
 }: ReaderViewProps) {
+  const { t } = useI18n()
   const [selected, setSelected] = useState<Position | null>(null)
   const textRef = useRef<HTMLElement>(null)
   const panelRef = useRef<HTMLElement>(null)
@@ -121,11 +124,11 @@ export default function ReaderView({
     <div>
       <div className={styles.toolbar}>
         <button type="button" className="btn btn-ghost" onClick={onBack}>
-          ← All texts
+          {t('reader.allTexts')}
         </button>
         <div className={styles.pinyinControl}>
           <span id="pinyin-label" className={styles.controlLabel}>
-            Pinyin
+            {t('reader.pinyin')}
           </span>
           <div className="segmented" role="group" aria-labelledby="pinyin-label">
             {PINYIN_MODES.map((mode) => (
@@ -135,7 +138,7 @@ export default function ReaderView({
                 aria-pressed={pinyinMode === mode.value}
                 onClick={() => onPinyinModeChange(mode.value)}
               >
-                {mode.label}
+                {t(mode.label)}
               </button>
             ))}
           </div>
@@ -147,7 +150,7 @@ export default function ReaderView({
           {title}
         </h1>
         <button type="button" className="btn btn-small" onClick={onEdit}>
-          Edit text
+          {t('reader.editText')}
         </button>
       </div>
 

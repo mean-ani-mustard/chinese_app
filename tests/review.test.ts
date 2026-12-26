@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { createI18n } from '../src/i18n/i18n.ts'
 import { savedWordPool, type PracticeContext } from '../src/lib/practice/context.ts'
 import { activeMixUps, mergeMixUps, mixUpKey, mixUpQuestion, recordMix, recordMixResult } from '../src/lib/practice/mixups.ts'
 import { reviewQuestion } from '../src/lib/practice/session.ts'
@@ -53,12 +54,17 @@ test('the interval on a rating button is the one that rating schedules, even for
 })
 
 test('intervals read naturally', () => {
-  assert.equal(formatInterval(5 * MINUTE), '5 min')
-  assert.equal(formatInterval(3 * 60 * MINUTE), '3 h')
-  assert.equal(formatInterval(DAY), '1 day')
-  assert.equal(formatInterval(4 * DAY), '4 days')
-  assert.equal(formatInterval(62 * DAY), '2 months')
-  assert.equal(formatInterval(548 * DAY), '1.5 years')
+  const en = createI18n('en')
+  assert.equal(formatInterval(5 * MINUTE, en), '5 minutes')
+  assert.equal(formatInterval(3 * 60 * MINUTE, en), '3 hours')
+  assert.equal(formatInterval(DAY, en), '1 day')
+  assert.equal(formatInterval(4 * DAY, en), '4 days')
+  assert.equal(formatInterval(62 * DAY, en), '2 months')
+  assert.equal(formatInterval(548 * DAY, en), '1.5 years')
+
+  const ka = createI18n('ka')
+  assert.equal(formatInterval(5 * MINUTE, ka), '5 წუთი')
+  assert.equal(formatInterval(4 * DAY, ka), '4 დღე')
 })
 
 test('the practice log counts answers per day, drill type and tone pair', () => {

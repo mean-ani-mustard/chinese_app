@@ -79,7 +79,47 @@
 .account {
   display: flex;
   align-items: center;
+  gap: 10px;
   margin-left: auto;
+}
+
+/* The language switch: a two-option pill in the same gold outline as the account button. */
+.languages {
+  display: flex;
+  overflow: hidden;
+  border: 1px solid rgba(201, 162, 75, 0.6);
+  border-radius: 999px;
+}
+
+.languages button {
+  padding: 5px 10px;
+  border: none;
+  background: none;
+  color: var(--header-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.languages button + button {
+  border-left: 1px solid rgba(201, 162, 75, 0.35);
+}
+
+.languages button:hover {
+  color: var(--header-text);
+}
+
+.languages button[aria-pressed='true'] {
+  background: rgba(201, 162, 75, 0.2);
+  color: var(--gold);
+}
+
+.languages button:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: -2px;
 }
 
 .signIn,
@@ -126,18 +166,28 @@
 }
 
 @media (max-width: 480px) {
+  /* The tabs get their own row: beside the language switch and account button there's no room. */
   .inner {
-    gap: 12px;
+    flex-wrap: wrap;
+    gap: 0 12px;
     padding: 0 12px;
+  }
+
+  .brand,
+  .account {
+    height: 48px;
   }
 
   .brand {
     font-size: 20px;
   }
 
-  /* If a long word count leaves too little room, the tabs scroll instead of pushing the page wider. */
+  /* On the narrowest phones the tabs scroll instead of pushing the page wider. */
   .nav {
-    gap: 12px;
+    order: 1;
+    flex-basis: 100%;
+    gap: 20px;
+    height: 44px;
     min-width: 0;
     overflow-x: auto;
     scrollbar-width: none;
@@ -150,6 +200,14 @@
 
   .accountName {
     display: none;
+  }
+
+  .account {
+    gap: 8px;
+  }
+
+  .languages button {
+    padding: 4px 8px;
   }
 
   .accountButton {

@@ -3,8 +3,11 @@ import PracticeSession from './PracticeSession.tsx'
 import ProgressView from './ProgressView.tsx'
 import ReviewSession, { type ReviewAnswer } from './ReviewSession.tsx'
 import ToneGrid from './ToneGrid.tsx'
+import WritingView from '../writing/WritingView.tsx'
 import { useChineseVoice } from '../../hooks/useChineseVoice.ts'
 import { useNow } from '../../hooks/useNow.ts'
+import { rich, useI18n } from '../../i18n/context.ts'
+import type { I18n, MessageKey } from '../../i18n/i18n.ts'
 import { loadCharacters, type CharacterData } from '../../lib/characters.ts'
 import type { Dictionary } from '../../lib/dictionary.ts'
 import {
@@ -27,7 +30,7 @@ import styles from './Practice.module.css'
 type Make = (target: PoolWord, ctx: PracticeContext) => Question | null
 type Card = 'review' | 'mixups' | 'lookalikes' | 'quiz' | 'tones'
 type Session =
-  | { type: 'drill'; title: string; questions: Question[] }
+  | { type: 'drill'; title: MessageKey; questions: Question[] }
   | { type: 'review'; targets: PoolWord[]; states: Map<string, ReviewState | undefined>; moreDue: number; round: number }
 
 // Words still being learned come first, then reviews by how overdue they are, then new words in
@@ -41,18 +44,25 @@ function inReviewOrder(words: SavedWord[]): SavedWord[] {
   )
 }
 
-const LOOKALIKE_TYPES: { kind: LookalikeKind; label: string; example: string; make: Make }[] = [
-  { kind: 'shared-parts', label: 'Characters sharing parts', example: '请 情 清 晴', make: sharedPartsQuestion },
-  { kind: 'shared-character', label: 'Words sharing a character', example: '发现 发展 发明', make: sharedCharacterQuestion },
-  { kind: 'same-pinyin', label: 'Same pinyin keys', example: '权利 权力', make: samePinyinQuestion },
+const LOOKALIKE_TYPES: { kind: LookalikeKind; example: string; make: Make }[] = [
+  { kind: 'shared-parts', example: '请 情 清 晴', make: sharedPartsQuestion },
+  { kind: 'shared-character', example: '发现 发展 发明', make: sharedCharacterQuestion },
+  { kind: 'same-pinyin', example: '权利 权力', make: samePinyinQuestion },
 ]
 
-const QUIZ_TYPES: { kind: QuizKind; label: string; make: Make }[] = [
-  { kind: 'word-meaning', label: 'Word → meaning', make: wordMeaningQuestion },
-  { kind: 'meaning-word', label: 'Meaning → word', make: meaningWordQuestion },
-  { kind: 'fill-gap', label: 'Fill the gap', make: fillGapQuestion },
-  { kind: 'word-pinyin', label: 'Word → pinyin', make: wordPinyinQuestion },
+const QUIZ_TYPES: { kind: QuizKind; make: Make }[] = [
+  { kind: 'word-meaning', make: wordMeaningQuestion },
+  { kind: 'meaning-word', make: meaningWordQuestion },
+  { kind: 'fill-gap', make: fillGapQuestion },
+  { kind: 'word-pinyin', make: wordPinyinQuestion },
 ]
+
+// "Common words: top 2,000", "Common words: 2,000–6,000", "Less common: 6,000–15,000".
+function bandLabel({ t, number }: I18n, band: (typeof COMMON_BANDS)[number], index: number): string {
+  const range = { from: number(band.from), to: number(band.to) }
+  if (band.from === 0) return t('practice.bandTop', range)
+  return t(index === COMMON_BANDS.length - 1 ? 'practice.bandLess' : 'practice.bandCommon', range)
+}
 
 const LENGTHS = [10, 20, 30]
 const REVIEW_ROUND = 20
@@ -87,7 +97,7 @@ export default function PracticeView({
   onAnswer,
   onReviewed,
 }: PracticeViewProps) {
-  const [tab, setTab] = useState<'practice' | 'progress'>('practice')
+  const [tab, setTab] = useState<'practice' | 'writing' | 'progress'>('practice')
   const [scheduler, setScheduler] = useState<Scheduler | null>(null)
   const [source, setSource] = useState(() =>
     initialFolderId ? `saved:${initialFolderId}` : savedWords.length >= 5 ? 'saved:all' : 'common:0',
@@ -99,7 +109,9 @@ export default function PracticeView({
   const [pairsOnly, setPairsOnly] = useState(false)
   const [focusPairs, setFocusPairs] = useState<Set<string>>(() => new Set())
   const [session, setSession] = useState<Session | null>(null)
-  const [message, setMessage] = useState<{ card: Card; text: string } | null>(null)
+  const i18n = useI18n()
+  const { t } = i18n
+  const [message, setMessage] = useState<{ card: Card; text: MessageKey } | null>(null)
   const [characters, setCharacters] = useState<CharacterData | null>(null)
   const voice = useChineseVoice()
   const now = useNow()
@@ -156,7 +168,7 @@ export default function PracticeView({
       .flatMap((pair) => mixUpQuestion(pair, ctx, sentences, Math.random() < 0.5) ?? [])
       .map((question, index) => ({ ...question, id: String(index) }))
     if (questions.length === 0) return
-    setSession({ type: 'drill', title: 'Your mix-ups', questions })
+    setSession({ type: 'drill', title: 'practice.mixUps', questions })
   }
 
   const pool = useMemo(() => {
@@ -166,9 +178,9 @@ export default function PracticeView({
     return savedWordPool(words, dictionary)
   }, [source, savedWords, dictionary])
 
-  const start = (card: Card, title: string, makes: Make[]) => {
+  const start = (card: Card, title: MessageKey, makes: Make[]) => {
     if (makes.length === 0) {
-      setMessage({ card, text: 'Choose at least one kind first.' })
+      setMessage({ card, text: 'practice.chooseKind' })
       return
     }
     const ctx: PracticeContext = { dictionary, characters, random: Math.random, pool }
@@ -181,10 +193,7 @@ export default function PracticeView({
     if (questions.length === 0) {
       setMessage({
         card,
-        text:
-          pool.length === 0
-            ? 'There are no words here yet. Save words while reading, or choose common words above.'
-            : "These words can't make this kind of question. Try another kind, or common words.",
+        text: pool.length === 0 ? 'practice.noWords' : 'practice.cantMake',
       })
       return
     }
@@ -212,7 +221,7 @@ export default function PracticeView({
   if (session?.type === 'drill') {
     return (
       <PracticeSession
-        title={session.title}
+        title={t(session.title)}
         questions={session.questions}
         onAnswer={onAnswer}
         onExit={() => setSession(null)}
@@ -223,23 +232,35 @@ export default function PracticeView({
   const cardMessage = (card: Card) =>
     message?.card === card && (
       <p className={styles.cardMessage} role="alert">
-        {message.text}
+        {t(message.text)}
       </p>
     )
 
   const heading = (
     <div className={styles.pageHeading}>
-      <h1 className={styles.pageTitle}>Practice</h1>
-      <div className="segmented" role="group" aria-label="Practice or progress">
+      <h1 className={styles.pageTitle}>{t('practice.title')}</h1>
+      <div className="segmented" role="group" aria-label={t('practice.tabs')}>
         <button type="button" aria-pressed={tab === 'practice'} onClick={() => setTab('practice')}>
-          Practice
+          {t('practice.tabPractice')}
+        </button>
+        <button type="button" aria-pressed={tab === 'writing'} onClick={() => setTab('writing')}>
+          {t('practice.tabWriting')}
         </button>
         <button type="button" aria-pressed={tab === 'progress'} onClick={() => setTab('progress')}>
-          Progress
+          {t('practice.tabProgress')}
         </button>
       </div>
     </div>
   )
+
+  if (tab === 'writing') {
+    return (
+      <section>
+        {heading}
+        <WritingView savedWords={savedWords} />
+      </section>
+    )
+  }
 
   if (tab === 'progress') {
     return (
@@ -257,32 +278,37 @@ export default function PracticeView({
       <div className={styles.featured}>
         <section className={styles.drillCard} aria-labelledby="review-title">
           <h2 id="review-title" className={styles.cardTitle}>
-            Review
+            {t('practice.review')}
           </h2>
           {dueWords.length > 0 ? (
             <p className={styles.dueCount}>
-              <span className={styles.dueNumber}>{dueWords.length}</span> word{dueWords.length === 1 ? '' : 's'} due
+              {rich(
+                i18n,
+                'practice.wordsDue',
+                { number: <span className={styles.dueNumber}>{i18n.number(dueWords.length)}</span> },
+                { count: dueWords.length },
+              )}
             </p>
           ) : (
             <p className={styles.cardText}>
               {savedWords.length === 0
-                ? 'Words you save while reading join your review straight away.'
+                ? t('practice.reviewNoWords')
                 : nextDue
-                  ? `All caught up. Next review in ${formatInterval(nextDue - now)}.`
-                  : 'All caught up.'}
+                  ? t('practice.caughtUpNext', { interval: formatInterval(nextDue - now, i18n) })
+                  : t('practice.caughtUp')}
             </p>
           )}
-          <p className={styles.cardText}>Each word comes back just before you'd forget it, as one of your drills.</p>
+          <p className={styles.cardText}>{t('practice.reviewExplain')}</p>
           {dueWords.length > 0 && (
             <button type="button" className="btn btn-primary" disabled={!scheduler} onClick={() => startReview(1)}>
-              {scheduler ? `Review ${Math.min(dueWords.length, REVIEW_ROUND)}` : 'Loading…'}
+              {scheduler ? t('practice.reviewStart', { count: Math.min(dueWords.length, REVIEW_ROUND) }) : t('common.loading')}
             </button>
           )}
         </section>
 
         <section className={styles.drillCard} aria-labelledby="mixups-title">
           <h2 id="mixups-title" className={styles.cardTitle}>
-            Your mix-ups
+            {t('practice.mixUps')}
           </h2>
           {pairs.length > 0 ? (
             <>
@@ -291,33 +317,27 @@ export default function PracticeView({
                   <li key={pair.words.join('|')}>
                     <span lang="zh">{pair.words[0]}</span>
                     <span aria-hidden="true"> ↔ </span>
-                    <span className="visually-hidden"> and </span>
+                    <span className="visually-hidden"> {t('common.and')} </span>
                     <span lang="zh">{pair.words[1]}</span>
-                    <span className={styles.pairMisses}>
-                      {pair.misses} miss{pair.misses === 1 ? '' : 'es'}
-                    </span>
+                    <span className={styles.pairMisses}>{t('practice.misses', { count: pair.misses })}</span>
                   </li>
                 ))}
               </ul>
-              <p className={styles.cardText}>
-                {pairs.length} pair{pairs.length === 1 ? '' : 's'} to sort out. Three right in a row retires a pair.
-              </p>
+              <p className={styles.cardText}>{t('practice.pairsToSort', { count: pairs.length })}</p>
               <button type="button" className="btn btn-primary" onClick={startMixUps}>
-                Practise mix-ups
+                {t('practice.practiseMixUps')}
               </button>
             </>
           ) : (
-            <p className={styles.cardText}>
-              When you take one word for another in any drill, the pair is kept here to practise head to head.
-            </p>
+            <p className={styles.cardText}>{t('practice.mixUpsEmpty')}</p>
           )}
         </section>
       </div>
 
-      <h2 className={styles.sectionTitle}>Drills</h2>
+      <h2 className={styles.sectionTitle}>{t('practice.drills')}</h2>
       <div className={styles.settings}>
         <label className={styles.field}>
-          <span className={styles.fieldLabel}>Words from</span>
+          <span className={styles.fieldLabel}>{t('practice.wordsFrom')}</span>
           <select
             className={styles.select}
             value={source}
@@ -326,25 +346,25 @@ export default function PracticeView({
               setMessage(null)
             }}
           >
-            <optgroup label="Your words">
-              <option value="saved:all">All saved words ({savedWords.length})</option>
+            <optgroup label={t('practice.yourWords')}>
+              <option value="saved:all">{t('practice.allSaved', { count: savedWords.length })}</option>
               {folders.map((folder) => (
                 <option key={folder.id} value={`saved:${folder.id}`}>
                   {folder.name} ({savedWords.filter((saved) => saved.folderIds.includes(folder.id)).length})
                 </option>
               ))}
             </optgroup>
-            <optgroup label="Common words">
+            <optgroup label={t('practice.commonWords')}>
               {COMMON_BANDS.map((band, index) => (
-                <option key={band.label} value={`common:${index}`}>
-                  {band.label}
+                <option key={band.from} value={`common:${index}`}>
+                  {bandLabel(i18n, band, index)}
                 </option>
               ))}
             </optgroup>
           </select>
         </label>
         <label className={styles.field}>
-          <span className={styles.fieldLabel}>Questions</span>
+          <span className={styles.fieldLabel}>{t('practice.questions')}</span>
           <select className={styles.select} value={length} onChange={(event) => setLength(Number(event.target.value))}>
             {LENGTHS.map((count) => (
               <option key={count} value={count}>
@@ -358,11 +378,11 @@ export default function PracticeView({
       <div className={styles.cards}>
         <section className={styles.drillCard} aria-labelledby="lookalikes-title">
           <h2 id="lookalikes-title" className={styles.cardTitle}>
-            Look-alikes
+            {t('practice.lookalikes')}
           </h2>
-          <p className={styles.cardText}>Tell apart words and characters that look or sound alike.</p>
+          <p className={styles.cardText}>{t('practice.lookalikesText')}</p>
           <fieldset className={styles.checks}>
-            <legend className="visually-hidden">Kinds of look-alikes</legend>
+            <legend className="visually-hidden">{t('practice.lookalikeKinds')}</legend>
             {LOOKALIKE_TYPES.map((type) => (
               <label key={type.kind} className={styles.check}>
                 <input
@@ -371,7 +391,7 @@ export default function PracticeView({
                   onChange={() => setLookalikeKinds((current) => toggled(current, type.kind))}
                 />
                 <span>
-                  {type.label}{' '}
+                  {t(`kind.${type.kind}`)}{' '}
                   <span className={styles.example} lang="zh">
                     {type.example}
                   </span>
@@ -380,7 +400,7 @@ export default function PracticeView({
             ))}
           </fieldset>
           {lookalikeKinds.has('shared-parts') && !characters && (
-            <p className={styles.cardHint}>Loading character parts…</p>
+            <p className={styles.cardHint}>{t('practice.loadingParts')}</p>
           )}
           {cardMessage('lookalikes')}
           <button
@@ -389,22 +409,22 @@ export default function PracticeView({
             onClick={() =>
               start(
                 'lookalikes',
-                'Look-alikes',
+                'practice.lookalikes',
                 LOOKALIKE_TYPES.filter((type) => lookalikeKinds.has(type.kind)).map((type) => type.make),
               )
             }
           >
-            Start
+            {t('common.start')}
           </button>
         </section>
 
         <section className={styles.drillCard} aria-labelledby="quiz-title">
           <h2 id="quiz-title" className={styles.cardTitle}>
-            Quiz
+            {t('practice.quiz')}
           </h2>
-          <p className={styles.cardText}>Mixed questions on meaning, usage and pinyin.</p>
+          <p className={styles.cardText}>{t('practice.quizText')}</p>
           <fieldset className={styles.checks}>
-            <legend className="visually-hidden">Question types</legend>
+            <legend className="visually-hidden">{t('practice.questionTypes')}</legend>
             {QUIZ_TYPES.map((type) => (
               <label key={type.kind} className={styles.check}>
                 <input
@@ -412,47 +432,42 @@ export default function PracticeView({
                   checked={quizKinds.has(type.kind)}
                   onChange={() => setQuizKinds((current) => toggled(current, type.kind))}
                 />
-                <span>{type.label}</span>
+                <span>{t(`kind.${type.kind}`)}</span>
               </label>
             ))}
           </fieldset>
           {source.startsWith('common') && quizKinds.has('fill-gap') && (
-            <p className={styles.cardHint}>Fill the gap uses the sentences you saved, so it skips common words.</p>
+            <p className={styles.cardHint}>{t('practice.fillGapHint')}</p>
           )}
           {cardMessage('quiz')}
           <button
             type="button"
             className="btn btn-primary"
             onClick={() =>
-              start('quiz', 'Quiz', QUIZ_TYPES.filter((type) => quizKinds.has(type.kind)).map((type) => type.make))
+              start('quiz', 'practice.quiz', QUIZ_TYPES.filter((type) => quizKinds.has(type.kind)).map((type) => type.make))
             }
           >
-            Start
+            {t('common.start')}
           </button>
         </section>
 
         <section className={styles.drillCard} aria-labelledby="tones-title">
           <h2 id="tones-title" className={styles.cardTitle}>
-            Tones
+            {t('practice.tones')}
           </h2>
-          <p className={styles.cardText}>Pick the tone of each syllable, from the characters or by ear.</p>
-          <div className="segmented" role="group" aria-label="How to practise tones">
+          <p className={styles.cardText}>{t('practice.tonesText')}</p>
+          <div className="segmented" role="group" aria-label={t('practice.tonesHow')}>
             <button type="button" aria-pressed={toneMode === 'see'} onClick={() => setToneMode('see')}>
-              See it
+              {t('practice.seeIt')}
             </button>
             <button type="button" aria-pressed={toneMode === 'hear'} onClick={() => setToneMode('hear')}>
-              Hear it
+              {t('practice.hearIt')}
             </button>
           </div>
-          {toneMode === 'hear' && voice === false && (
-            <p className={styles.cardHint}>
-              This computer has no Chinese voice. On a Mac, add one in System Settings → Accessibility → Spoken Content
-              → System voice → Manage voices.
-            </p>
-          )}
+          {toneMode === 'hear' && voice === false && <p className={styles.cardHint}>{t('practice.noVoice')}</p>}
           <label className={styles.check}>
             <input type="checkbox" checked={pairsOnly} onChange={(event) => setPairsOnly(event.target.checked)} />
-            <span>Two-syllable tone pairs only</span>
+            <span>{t('practice.pairsOnly')}</span>
           </label>
           {pairsOnly && (
             <ToneGrid
@@ -468,14 +483,16 @@ export default function PracticeView({
             className="btn btn-primary"
             onClick={() => {
               if (toneMode === 'hear' && voice === false) {
-                setMessage({ card: 'tones', text: 'Listening needs a Chinese voice. Use See it for now.' })
+                setMessage({ card: 'tones', text: 'practice.needsVoice' })
                 return
               }
               const options = { mode: toneMode, pairsOnly, pairs: focusPairs }
-              start('tones', pairsOnly ? 'Tone pairs' : 'Tones', [(target, ctx) => toneQuestion(target, ctx, options)])
+              start('tones', pairsOnly ? 'kind.tone-pairs' : 'kind.tones', [
+                (target, ctx) => toneQuestion(target, ctx, options),
+              ])
             }}
           >
-            Start
+            {t('common.start')}
           </button>
         </section>
       </div>

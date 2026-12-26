@@ -1,3 +1,4 @@
+import { msg, type Msg } from '../../i18n/i18n.ts'
 import { distinctReadings } from '../dictionary.ts'
 import { toToneMarks } from '../pinyin.ts'
 import { makeChoice, type ChoiceItem } from './choice.ts'
@@ -43,8 +44,7 @@ function wordChoice(
   target: PoolWord,
   ctx: PracticeContext,
   kind: QuizKind,
-  label: string,
-  instruction: string,
+  instruction: Msg,
   prompt: Prompt,
 ) {
   const { dictionary } = ctx
@@ -60,19 +60,24 @@ function wordChoice(
     option: { text: target.word, chinese: true },
     row: comparisonRow(target.word, true, dictionary, target.entry),
   }
-  return makeChoice({ kind, label, instruction, target: target.word, prompt }, correct, wrong, ctx.random)
+  return makeChoice(
+    { kind, label: msg(`kind.${kind}`), instruction, target: target.word, prompt },
+    correct,
+    wrong,
+    ctx.random,
+  )
 }
 
 export function meaningWordQuestion(target: PoolWord, ctx: PracticeContext): ChoiceQuestion | null {
   const meaning = shortMeaning(target.word, target.entry)
   if (!meaning) return null
-  return wordChoice(target, ctx, 'meaning-word', 'Meaning → word', 'Which word means this?', { meaning })
+  return wordChoice(target, ctx, 'meaning-word', msg('quiz.whichWordMeans'), { meaning })
 }
 
 export function fillGapQuestion(target: PoolWord, ctx: PracticeContext): ChoiceQuestion | null {
   const sentence = sentencePrompt(target)
   if (!sentence) return null
-  return wordChoice(target, ctx, 'fill-gap', 'Fill the gap', 'Which word fills the gap?', {
+  return wordChoice(target, ctx, 'fill-gap', msg('quiz.whichFillsGap'), {
     sentence,
     meaning: shortMeaning(target.word, target.entry),
   })
@@ -96,8 +101,8 @@ export function wordMeaningQuestion(target: PoolWord, ctx: PracticeContext): Cho
   return makeChoice(
     {
       kind: 'word-meaning',
-      label: 'Word → meaning',
-      instruction: 'What does this word mean?',
+      label: msg('kind.word-meaning'),
+      instruction: msg('quiz.whatMeans'),
       target: target.word,
       prompt: { chinese: target.word },
     },
@@ -117,8 +122,8 @@ export function wordPinyinQuestion(target: PoolWord, ctx: PracticeContext): Piny
     type: 'pinyin',
     id: '',
     kind: 'word-pinyin',
-    label: 'Word → pinyin',
-    instruction: 'Type the pinyin with tones, as numbers (xue2xi2) or marks (xuéxí).',
+    label: msg('kind.word-pinyin'),
+    instruction: msg('quiz.typePinyin'),
     target: target.word,
     prompt: { chinese: target.word },
     accepted,

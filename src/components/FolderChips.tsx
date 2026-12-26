@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { useI18n } from '../i18n/context.ts'
 import type { Folder } from '../types.ts'
 import styles from './FolderChips.module.css'
 
@@ -10,6 +11,7 @@ interface FolderChipsProps {
 }
 
 export default function FolderChips({ folders, selected, onToggle, onCreate }: FolderChipsProps) {
+  const { t } = useI18n()
   const [isCreating, setIsCreating] = useState(false)
   const [name, setName] = useState('')
 
@@ -49,19 +51,19 @@ export default function FolderChips({ folders, selected, onToggle, onCreate }: F
             onKeyDown={(event) => {
               if (event.key === 'Escape') setIsCreating(false)
             }}
-            placeholder="Idioms"
-            aria-label="New folder name"
+            placeholder={t('folders.placeholder')}
+            aria-label={t('folders.newName')}
           />
           <button type="submit" className="btn btn-small btn-primary">
-            Add
+            {t('common.add')}
           </button>
           <button type="button" className="btn btn-small btn-ghost" onClick={() => setIsCreating(false)}>
-            Cancel
+            {t('common.cancel')}
           </button>
         </form>
       ) : (
         <button type="button" className="chip chip-add" onClick={() => setIsCreating(true)}>
-          + New folder
+          {t('folders.new')}
         </button>
       )}
     </div>

@@ -1,3 +1,4 @@
+import type { Language } from './i18n/i18n.ts'
 import type { ReviewState } from './lib/review.ts'
 
 export type View = 'texts' | 'words' | 'practice'
@@ -35,6 +36,8 @@ export interface Settings {
   pinyinMode: PinyinMode
   openTextId: string | null
   lastFolderIds: string[]
+  // Interface language; missing until first chosen, when the browser's languages decide.
+  language?: Language
 }
 
 export interface Tally {
