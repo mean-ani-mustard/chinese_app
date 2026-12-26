@@ -1,6 +1,8 @@
 import { Fragment, useState, type FormEvent } from 'react'
 import DefinitionText from './DefinitionText.tsx'
 import FolderChips from './FolderChips.tsx'
+import { useI18n } from '../i18n/context.ts'
+import { usageLabel } from '../i18n/i18n.ts'
 import { entryForReading, sharedOtherForm, type DictEntry, type Dictionary } from '../lib/dictionary.ts'
 import { describeEntry, scriptOf } from '../lib/definitions.ts'
 import { toToneMarks } from '../lib/pinyin.ts'
@@ -38,6 +40,7 @@ export default function SavedWordsView({
   onPractice,
   onGoToTexts,
 }: SavedWordsViewProps) {
+  const { t } = useI18n()
   const [activeId, setActiveId] = useState<string | null>(null)
   const [action, setAction] = useState<FolderAction>(null)
   const [nameDraft, setNameDraft] = useState('')
@@ -47,13 +50,10 @@ export default function SavedWordsView({
   if (savedWords.length === 0) {
     return (
       <section className={styles.empty}>
-        <h1 className={styles.title}>Your saved words</h1>
-        <p className={styles.emptyText}>
-          Tap a word while reading and choose Save word. It shows up here with the sentence you found it in, ready to
-          sort into folders and practise.
-        </p>
+        <h1 className={styles.title}>{t('words.emptyTitle')}</h1>
+        <p className={styles.emptyText}>{t('words.emptyText')}</p>
         <button type="button" className="btn btn-primary" onClick={onGoToTexts}>
-          Go to your texts
+          {t('words.goToTexts')}
         </button>
       </section>
     )
@@ -84,7 +84,7 @@ export default function SavedWordsView({
   return (
     <section>
       <h1 className={styles.title}>
-        Words <span className={styles.count}>{savedWords.length}</span>
+        {t('words.title')} <span className={styles.count}>{savedWords.length}</span>
       </h1>
 
       <div className={styles.folderBar}>
@@ -94,7 +94,7 @@ export default function SavedWordsView({
           aria-pressed={activeFolder === null}
           onClick={() => selectFolder(null)}
         >
-          All words <span className={styles.tabCount}>{savedWords.length}</span>
+          {t('words.all')} <span className={styles.tabCount}>{savedWords.length}</span>
         </button>
         {folders.map((folder) => (
           <button
@@ -117,14 +117,14 @@ export default function SavedWordsView({
               autoFocus
               value={nameDraft}
               onChange={(event) => setNameDraft(event.target.value)}
-              placeholder="Idioms"
-              aria-label="New folder name"
+              placeholder={t('folders.placeholder')}
+              aria-label={t('folders.newName')}
             />
             <button type="submit" className="btn btn-small btn-primary">
-              Add
+              {t('common.add')}
             </button>
             <button type="button" className="btn btn-small btn-ghost" onClick={() => setIsCreating(false)}>
-              Cancel
+              {t('common.cancel')}
             </button>
           </form>
         ) : (
@@ -136,7 +136,7 @@ export default function SavedWordsView({
               setIsCreating(true)
             }}
           >
-            + New folder
+            {t('folders.new')}
           </button>
         )}
       </div>
@@ -149,18 +149,18 @@ export default function SavedWordsView({
               autoFocus
               value={nameDraft}
               onChange={(event) => setNameDraft(event.target.value)}
-              aria-label="Folder name"
+              aria-label={t('folders.name')}
             />
             <button type="submit" className="btn btn-small btn-primary">
-              Save
+              {t('common.save')}
             </button>
             <button type="button" className="btn btn-small btn-ghost" onClick={() => setAction(null)}>
-              Cancel
+              {t('common.cancel')}
             </button>
           </form>
         ) : action === 'delete' && activeFolder ? (
           <div className={styles.inlineForm}>
-            <span className={styles.confirmText}>Delete “{activeFolder.name}”? The words stay in All words.</span>
+            <span className={styles.confirmText}>{t('words.confirmDeleteFolder', { name: activeFolder.name })}</span>
             <button
               type="button"
               className="btn btn-small btn-accent"
@@ -169,10 +169,10 @@ export default function SavedWordsView({
                 selectFolder(null)
               }}
             >
-              Delete folder
+              {t('words.deleteFolder')}
             </button>
             <button type="button" className="btn btn-small btn-ghost" onClick={() => setAction(null)}>
-              Keep
+              {t('common.keep')}
             </button>
           </div>
         ) : (
@@ -183,7 +183,7 @@ export default function SavedWordsView({
               disabled={shown.length === 0}
               onClick={() => onPractice(activeFolder?.id ?? null)}
             >
-              {activeFolder ? 'Practise this folder' : 'Practise all words'}
+              {activeFolder ? t('words.practiseFolder') : t('words.practiseAll')}
             </button>
             {activeFolder && (
               <>
@@ -195,10 +195,10 @@ export default function SavedWordsView({
                     setAction('rename')
                   }}
                 >
-                  Rename
+                  {t('words.rename')}
                 </button>
                 <button type="button" className="btn btn-small btn-ghost" onClick={() => setAction('delete')}>
-                  Delete folder
+                  {t('words.deleteFolder')}
                 </button>
               </>
             )}
@@ -207,10 +207,7 @@ export default function SavedWordsView({
       </div>
 
       {shown.length === 0 ? (
-        <p className={styles.folderEmpty}>
-          Nothing in “{activeFolder?.name}” yet. Add words to it from the word panel while reading, or with the Folders
-          button on any word in All words.
-        </p>
+        <p className={styles.folderEmpty}>{t('words.folderEmpty', { name: activeFolder?.name ?? '' })}</p>
       ) : (
         <ul className={styles.list}>
           {shown.map((saved) => (
@@ -256,6 +253,7 @@ function SavedWordRow({
   onCreateFolder,
   onRemove,
 }: SavedWordRowProps) {
+  const i18n = useI18n()
   const entry = entryForReading(entries, saved.pinyin)
   const other = sharedOtherForm(saved.word, entries)
   const senses = entry ? describeEntry(entry, scriptOf(saved.word, entry)).senses.slice(0, 3) : []
@@ -283,7 +281,7 @@ function SavedWordRow({
                 {k > 0 && '; '}
                 {sense.labels.map((label) => (
                   <span key={label} className="tag">
-                    {label}
+                    {usageLabel(i18n, label)}
                   </span>
                 ))}
                 <DefinitionText parts={sense.parts} />
@@ -303,7 +301,7 @@ function SavedWordRow({
             </span>
           ))}
           <button type="button" className={styles.foldersButton} aria-expanded={isExpanded} onClick={onToggleExpanded}>
-            {isExpanded ? 'Done' : memberFolders.length > 0 ? 'Change folders' : 'Add to folder'}
+            {isExpanded ? i18n.t('words.done') : memberFolders.length > 0 ? i18n.t('words.changeFolders') : i18n.t('words.addToFolder')}
           </button>
         </div>
         {isExpanded && (
@@ -313,14 +311,16 @@ function SavedWordRow({
         )}
       </div>
       <div className={styles.meta}>
-        <time dateTime={savedAt.toISOString()}>{savedAt.toLocaleDateString()}</time>
+        <time dateTime={savedAt.toISOString()}>
+          {i18n.date(savedAt, 'dayMonthYear')}
+        </time>
         {sourceTitle && (
           <span className={styles.source} lang="zh">
             {sourceTitle}
           </span>
         )}
         <button type="button" className="btn btn-ghost btn-small" onClick={onRemove}>
-          Remove
+          {i18n.t('words.remove')}
         </button>
       </div>
     </li>

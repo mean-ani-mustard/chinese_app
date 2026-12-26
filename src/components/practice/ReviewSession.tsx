@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import QuestionCard from './QuestionCard.tsx'
+import { useI18n } from '../../i18n/context.ts'
+import type { MessageKey } from '../../i18n/i18n.ts'
 import type { PoolWord, PracticeContext } from '../../lib/practice/context.ts'
 import { reviewQuestion } from '../../lib/practice/session.ts'
 import type { Question } from '../../lib/practice/types.ts'
@@ -73,28 +75,26 @@ export default function ReviewSession({
   // After a right answer: when it was given and how long each rating would send the word away. The
   // rating is then recorded at that same moment, so it schedules exactly what its button showed.
   const [rating, setRating] = useState<{ at: number; intervals: Record<ReviewGrade, number> } | null>(null)
-  // After a wrong answer: whether the word comes back in this session, or when.
-  const [againNote, setAgainNote] = useState('')
+  // After a wrong answer: whether the word comes back in this session, or in how long.
+  const [again, setAgain] = useState<{ comesBack: boolean; dueIn: number } | null>(null)
+  const i18n = useI18n()
+  const { t } = i18n
 
   if (!turn) {
     const reviewed = new Set(queue).size
     return (
       <section className={styles.summary}>
-        <p className={styles.label}>Review</p>
-        <h1 className={styles.summaryScore}>
-          {reviewed} word{reviewed === 1 ? '' : 's'} reviewed
-        </h1>
-        <p className={styles.summaryText}>
-          {results.right} of {results.total} answers right. Each word now has its next review date.
-        </p>
+        <p className={styles.label}>{t('practice.review')}</p>
+        <h1 className={styles.summaryScore}>{t('review.wordsReviewed', { count: reviewed })}</h1>
+        <p className={styles.summaryText}>{t('review.summary', { right: results.right, total: results.total })}</p>
         <div className={styles.summaryActions}>
           {moreDue > 0 && (
             <button type="button" className="btn btn-primary" onClick={onMore}>
-              Review {moreDue} more
+              {t('review.more', { count: moreDue })}
             </button>
           )}
           <button type="button" className="btn" onClick={onExit}>
-            Back to Practice
+            {t('session.backToPractice')}
           </button>
         </div>
       </section>
@@ -117,7 +117,7 @@ export default function ReviewSession({
 
   const advance = (currentQueue: readonly string[], currentStates: States) => {
     setRating(null)
-    setAgainNote('')
+    setAgain(null)
     setTurn(turnAt(currentQueue, turn.position + 1, targets, ctx, currentStates))
   }
 
@@ -125,12 +125,12 @@ export default function ReviewSession({
     <section>
       <div className={styles.sessionBar}>
         <button type="button" className="btn btn-ghost btn-small" onClick={onExit}>
-          ← End
+          {t('session.end')}
         </button>
-        <span className={styles.sessionTitle}>Review</span>
+        <span className={styles.sessionTitle}>{t('practice.review')}</span>
         <span className={styles.sessionProgress}>
-          {turn.position + 1} of {queue.length}
-          {turn.isNew && ' · new word'}
+          {t('session.progress', { position: turn.position + 1, total: queue.length })}
+          {turn.isNew && ` · ${t('review.newWord')}`}
         </span>
       </div>
       <div className={styles.progressTrack} aria-hidden="true">
@@ -149,11 +149,7 @@ export default function ReviewSession({
             return
           }
           const graded = grade('again', now)
-          setAgainNote(
-            graded.comesBack
-              ? "Counted as Again: you'll see it again in this session."
-              : `Counted as Again: it's back in ${formatInterval(graded.dueIn)}.`,
-          )
+          setAgain({ comesBack: graded.comesBack, dueIn: graded.dueIn })
         }}
         onNext={() => advance(queue, states)}
         afterAnswer={(correct) =>
@@ -167,7 +163,12 @@ export default function ReviewSession({
             />
           ) : (
             <div className={styles.ratings}>
-              <span className={styles.ratingsLabel}>{againNote}</span>
+              <span className={styles.ratingsLabel}>
+                {again &&
+                  (again.comesBack
+                    ? t('review.againSoon')
+                    : t('review.againLater', { interval: formatInterval(again.dueIn, i18n) }))}
+              </span>
               <NextButton onClick={() => advance(queue, states)} />
             </div>
           )
@@ -178,22 +179,24 @@ export default function ReviewSession({
 }
 
 function NextButton({ onClick }: { onClick: () => void }) {
+  const { t } = useI18n()
   const ref = useRef<HTMLButtonElement>(null)
   useEffect(() => ref.current?.focus(), [])
   return (
     <button ref={ref} type="button" className="btn btn-primary" onClick={onClick}>
-      Next
+      {t('common.next')}
     </button>
   )
 }
 
-const RATINGS: { grade: Exclude<ReviewGrade, 'again'>; label: string; key: string }[] = [
-  { grade: 'hard', label: 'Hard', key: '1' },
-  { grade: 'good', label: 'Good', key: '2' },
-  { grade: 'easy', label: 'Easy', key: '3' },
+const RATINGS: { grade: Exclude<ReviewGrade, 'again'>; label: MessageKey; key: string }[] = [
+  { grade: 'hard', label: 'review.hard', key: '1' },
+  { grade: 'good', label: 'review.good', key: '2' },
+  { grade: 'easy', label: 'review.easy', key: '3' },
 ]
 
 function RatingButtons({ intervals, onRate }: { intervals: Record<ReviewGrade, number>; onRate: (grade: ReviewGrade) => void }) {
+  const i18n = useI18n()
   const goodRef = useRef<HTMLButtonElement>(null)
   const onRateRef = useRef(onRate)
   // One rating per word, even if a key is held down before the next word appears.
@@ -222,8 +225,8 @@ function RatingButtons({ intervals, onRate }: { intervals: Record<ReviewGrade, n
   }, [])
 
   return (
-    <div className={styles.ratings} role="group" aria-label="How well did you know it?">
-      <span className={styles.ratingsLabel}>How well did you know it?</span>
+    <div className={styles.ratings} role="group" aria-label={i18n.t('review.howWell')}>
+      <span className={styles.ratingsLabel}>{i18n.t('review.howWell')}</span>
       <div className={styles.ratingButtons}>
         {RATINGS.map((rating) => (
           <button
@@ -233,8 +236,8 @@ function RatingButtons({ intervals, onRate }: { intervals: Record<ReviewGrade, n
             className={rating.grade === 'good' ? 'btn btn-primary' : 'btn'}
             onClick={() => rate(rating.grade)}
           >
-            {rating.label}
-            <span className={styles.ratingInterval}>{formatInterval(intervals[rating.grade])}</span>
+            {i18n.t(rating.label)}
+            <span className={styles.ratingInterval}>{formatInterval(intervals[rating.grade], i18n)}</span>
           </button>
         ))}
       </div>

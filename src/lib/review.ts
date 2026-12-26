@@ -1,6 +1,7 @@
 // Spaced repetition with FSRS (via ts-fsrs, the scheduler Anki uses): each saved word carries a
 // review state, and every review moves its next due date further out the better you know it.
 import { DefaultScheduler, Rating, State } from 'ts-fsrs'
+import type { I18n, IntervalUnit } from '../i18n/i18n.ts'
 
 // Pinned to FSRS-7, the default model; without the type argument TypeScript would mix in FSRS-6,
 // whose cards lack FSRS-7's second, short-term stability.
@@ -90,15 +91,21 @@ export function reviewStage(state: ReviewState | undefined): ReviewStage {
 
 const DAY = 86_400_000
 
-export function formatInterval(ms: number): string {
+// How long until a review, in the largest unit that reads naturally: 5 minutes, 3 hours, 4 days,
+// 2 months, 1.5 years. The interface language writes it out (see formatInterval).
+export function intervalOf(ms: number): { value: number; unit: IntervalUnit } {
   const minutes = Math.max(1, Math.round(ms / 60_000))
-  if (minutes < 60) return `${minutes} min`
+  if (minutes < 60) return { value: minutes, unit: 'minute' }
   const hours = Math.round(minutes / 60)
-  if (hours < 24) return `${hours} h`
+  if (hours < 24) return { value: hours, unit: 'hour' }
   const days = Math.round(ms / DAY)
-  if (days < 31) return `${days} day${days === 1 ? '' : 's'}`
+  if (days < 31) return { value: days, unit: 'day' }
   const months = Math.round(days / 30)
-  if (months < 12) return `${months} month${months === 1 ? '' : 's'}`
-  const years = Math.round((days / 365) * 10) / 10
-  return `${years} year${years === 1 ? '' : 's'}`
+  if (months < 12) return { value: months, unit: 'month' }
+  return { value: Math.round((days / 365) * 10) / 10, unit: 'year' }
+}
+
+export function formatInterval(ms: number, i18n: Pick<I18n, 'duration'>): string {
+  const { value, unit } = intervalOf(ms)
+  return i18n.duration(value, unit)
 }

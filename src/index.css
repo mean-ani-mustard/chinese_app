@@ -35,6 +35,13 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* On a phone the header has a second row for the tabs (see Header.module.css). */
+@media (max-width: 480px) {
+  :root {
+    --header-height: 92px;
+  }
+}
+
 html {
   scroll-padding-top: calc(var(--header-height) + 16px);
 }

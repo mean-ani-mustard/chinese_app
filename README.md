@@ -18,6 +18,9 @@ with the sentence you found them in. Works with simplified and traditional chara
   - **Progress:** where your words stand, what's due this week, answers per day, accuracy per drill
     type, and each tone pair before and now.
 
+The interface is in English or Georgian (the EN | ქა switch in the top bar); dictionary definitions stay
+in English. The first visit follows the browser's language.
+
 You can use it without an account: the dictionary and other data are static files, and your texts,
 words and settings are stored in the browser's IndexedDB. Signing in (Google, or email and password)
 keeps texts, words, folders, reviews and practice history in your account instead, synced live
@@ -89,6 +92,11 @@ src/
   App.tsx                        App state: texts, saved words, folders, practice history, settings, current view
   types.ts                       Shared types
   index.css                      Theme colors, fonts, shared button, chip and tag styles
+  i18n/
+    i18n.ts                      Picks and fills in messages, plurals, numbers and dates
+    en.ts, ka.ts                 Every interface text in English and Georgian, under the same keys
+    georgian.ts                  Georgian dates and numbers, which Chrome has no data for
+    context.ts                   useI18n() for components
   hooks/
     useStoredState.ts            useState that loads from and saves to IndexedDB
     useAccount.ts                Who is signed in; loads Firebase only when needed

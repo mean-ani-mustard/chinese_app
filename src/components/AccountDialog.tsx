@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import Avatar from './Avatar.tsx'
 import type { AccountState, AccountUser, CloudApi } from '../hooks/useAccount.ts'
+import { rich, useI18n } from '../i18n/context.ts'
+import type { I18n } from '../i18n/i18n.ts'
 import styles from './AccountDialog.module.css'
 
 interface AccountDialogProps {
@@ -12,35 +14,36 @@ interface AccountDialogProps {
 }
 
 // Firebase reports problems as codes such as "auth/invalid-credential"; say what to do instead.
-function friendlyError(error: unknown): string {
+function friendlyError(error: unknown, { t }: I18n): string {
   const code = typeof error === 'object' && error !== null && 'code' in error ? String(error.code) : ''
   switch (code) {
     case 'auth/invalid-credential':
     case 'auth/wrong-password':
     case 'auth/user-not-found':
-      return "That email and password don't match an account."
+      return t('account.error.mismatch')
     case 'auth/email-already-in-use':
-      return "There's already an account with this email. Sign in instead."
+      return t('account.error.emailInUse')
     case 'auth/invalid-email':
-      return "That email address doesn't look right."
+      return t('account.error.invalidEmail')
     case 'auth/weak-password':
-      return 'Use a password with at least 6 characters.'
+      return t('account.error.weakPassword')
     case 'auth/popup-closed-by-user':
     case 'auth/cancelled-popup-request':
       return ''
     case 'auth/popup-blocked':
-      return 'The browser blocked the Google sign-in window. Allow pop-ups for this site and try again.'
+      return t('account.error.popupBlocked')
     case 'auth/network-request-failed':
-      return "Can't reach the sign-in service. In development, start it with npm run emulators."
+      return t('account.error.network')
     case 'auth/too-many-requests':
-      return 'Too many attempts. Wait a moment and try again.'
+      return t('account.error.tooMany')
     default:
-      return error instanceof Error ? error.message : 'Something went wrong. Try again.'
+      return error instanceof Error ? error.message : t('account.error.generic')
   }
 }
 
 // Runs an account action with a busy state and a readable error.
 function useAction(connect: () => Promise<CloudApi>) {
+  const i18n = useI18n()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const run = async (action: (cloud: CloudApi) => Promise<void>) => {
@@ -49,7 +52,7 @@ function useAction(connect: () => Promise<CloudApi>) {
     try {
       await action(await connect())
     } catch (caught) {
-      setError(friendlyError(caught))
+      setError(friendlyError(caught, i18n))
     } finally {
       setBusy(false)
     }
@@ -58,6 +61,7 @@ function useAction(connect: () => Promise<CloudApi>) {
 }
 
 export default function AccountDialog({ open, state, connect, onUserUpdated, onClose }: AccountDialogProps) {
+  const i18n = useI18n()
   const dialogRef = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
@@ -80,7 +84,12 @@ export default function AccountDialog({ open, state, connect, onUserUpdated, onC
     >
       {open && (
         <div className={styles.content}>
-          <button type="button" className={`btn btn-ghost btn-icon ${styles.close}`} aria-label="Close" onClick={onClose}>
+          <button
+            type="button"
+            className={`btn btn-ghost btn-icon ${styles.close}`}
+            aria-label={i18n.t('common.close')}
+            onClick={onClose}
+          >
             ×
           </button>
           {state.status === 'signed-in' ? (
@@ -88,10 +97,7 @@ export default function AccountDialog({ open, state, connect, onUserUpdated, onC
           ) : (
             <SignIn connect={connect} onUserUpdated={onUserUpdated} onSignedIn={onClose} />
           )}
-          <p className={styles.devNote}>
-            Development: accounts and data live in the local Firebase emulator. Start it with{' '}
-            <code>npm run emulators</code>; its dashboard is at 127.0.0.1:4000.
-          </p>
+          <p className={styles.devNote}>{rich(i18n, 'account.devNote', { command: <code>npm run emulators</code> })}</p>
         </div>
       )}
     </dialog>
@@ -105,6 +111,8 @@ interface SignInProps {
 }
 
 function SignIn({ connect, onUserUpdated, onSignedIn }: SignInProps) {
+  const i18n = useI18n()
+  const { t } = i18n
   const [mode, setMode] = useState<'sign-in' | 'create'>('sign-in')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -116,7 +124,7 @@ function SignIn({ connect, onUserUpdated, onSignedIn }: SignInProps) {
     event.preventDefault()
     setInfo('')
     if (!email.trim() || !password) {
-      setError('Enter your email and a password.')
+      setError(t('account.enterEmailPassword'))
       return
     }
     run(async (cloud) => {
@@ -129,26 +137,21 @@ function SignIn({ connect, onUserUpdated, onSignedIn }: SignInProps) {
   const sendReset = () => {
     setInfo('')
     if (!email.trim()) {
-      setError('Enter your email first, then choose Forgot password.')
+      setError(t('account.enterEmailFirst'))
       return
     }
     run(async (cloud) => {
       await cloud.resetPassword(email.trim())
-      setInfo(
-        'If there is an account for this email, a reset link is on its way. In development, the link appears in the emulator’s terminal output.',
-      )
+      setInfo(t('account.resetSent'))
     })
   }
 
   return (
     <>
       <h2 id="account-title" className={styles.title}>
-        Sign in to 读书
+        {rich(i18n, 'account.signInTitle', { app: <span lang="zh">读书</span> })}
       </h2>
-      <p className={styles.text}>
-        Your texts, words and progress sync across your devices. Anything saved on this device moves into your
-        account.
-      </p>
+      <p className={styles.text}>{t('account.signInText')}</p>
       <button
         type="button"
         className={`btn ${styles.wide}`}
@@ -160,28 +163,28 @@ function SignIn({ connect, onUserUpdated, onSignedIn }: SignInProps) {
           })
         }
       >
-        Continue with Google
+        {t('account.google')}
       </button>
       <p className={styles.divider}>
-        <span>or with email</span>
+        <span>{t('account.orEmail')}</span>
       </p>
-      <div className="segmented" role="group" aria-label="Email account">
+      <div className="segmented" role="group" aria-label={t('account.emailGroup')}>
         <button type="button" aria-pressed={mode === 'sign-in'} onClick={() => setMode('sign-in')}>
-          Sign in
+          {t('account.signIn')}
         </button>
         <button type="button" aria-pressed={mode === 'create'} onClick={() => setMode('create')}>
-          Create account
+          {t('account.create')}
         </button>
       </div>
       <form className={styles.form} onSubmit={submit} noValidate>
         {mode === 'create' && (
           <label className={styles.field}>
-            <span>Name</span>
+            <span>{t('account.name')}</span>
             <input value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" />
           </label>
         )}
         <label className={styles.field}>
-          <span>Email</span>
+          <span>{t('account.email')}</span>
           <input
             type="email"
             value={email}
@@ -191,7 +194,7 @@ function SignIn({ connect, onUserUpdated, onSignedIn }: SignInProps) {
           />
         </label>
         <label className={styles.field}>
-          <span>Password</span>
+          <span>{t('account.password')}</span>
           <input
             type="password"
             value={password}
@@ -211,11 +214,11 @@ function SignIn({ connect, onUserUpdated, onSignedIn }: SignInProps) {
         )}
         <div className={styles.formActions}>
           <button type="submit" className="btn btn-primary" disabled={busy}>
-            {busy ? 'One moment…' : mode === 'create' ? 'Create account' : 'Sign in'}
+            {busy ? t('account.oneMoment') : mode === 'create' ? t('account.create') : t('account.signIn')}
           </button>
           {mode === 'sign-in' && (
             <button type="button" className={styles.link} onClick={sendReset}>
-              Forgot password?
+              {t('account.forgot')}
             </button>
           )}
         </div>
@@ -232,10 +235,16 @@ interface ProfileProps {
 }
 
 function Profile({ user, connect, onUserUpdated, onSignedOut }: ProfileProps) {
+  const { t } = useI18n()
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState(user.displayName ?? '')
   const { busy, error, run } = useAction(connect)
-  const method = user.provider === 'google' ? 'Google' : user.provider === 'password' ? 'email and password' : 'another method'
+  const method =
+    user.provider === 'google'
+      ? t('account.method.google')
+      : user.provider === 'password'
+        ? t('account.method.password')
+        : t('account.method.other')
 
   const saveName = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -249,14 +258,14 @@ function Profile({ user, connect, onUserUpdated, onSignedOut }: ProfileProps) {
   return (
     <>
       <h2 id="account-title" className={styles.title}>
-        Your account
+        {t('account.title')}
       </h2>
       <div className={styles.profile}>
         <Avatar user={user} large />
         <div>
-          <p className={styles.name}>{user.displayName || 'No name yet'}</p>
+          <p className={styles.name}>{user.displayName || t('account.noName')}</p>
           {user.email && <p className={styles.meta}>{user.email}</p>}
-          <p className={styles.meta}>Signed in with {method}</p>
+          <p className={styles.meta}>{t('account.signedInWith', { method })}</p>
         </div>
       </div>
       {editing ? (
@@ -266,23 +275,21 @@ function Profile({ user, connect, onUserUpdated, onSignedOut }: ProfileProps) {
             value={name}
             onChange={(event) => setName(event.target.value)}
             autoFocus
-            aria-label="Name"
+            aria-label={t('account.name')}
           />
           <button type="submit" className="btn btn-small btn-primary" disabled={busy}>
-            Save
+            {t('common.save')}
           </button>
           <button type="button" className="btn btn-small btn-ghost" onClick={() => setEditing(false)}>
-            Cancel
+            {t('common.cancel')}
           </button>
         </form>
       ) : (
         <button type="button" className="btn btn-small" onClick={() => setEditing(true)}>
-          Edit name
+          {t('account.editName')}
         </button>
       )}
-      <p className={styles.text}>
-        Your texts, words, folders and tone results are saved to this account and sync to every device you sign in on.
-      </p>
+      <p className={styles.text}>{t('account.syncText')}</p>
       {error && (
         <p className={styles.error} role="alert">
           {error}
@@ -299,7 +306,7 @@ function Profile({ user, connect, onUserUpdated, onSignedOut }: ProfileProps) {
           })
         }
       >
-        Sign out
+        {t('account.signOut')}
       </button>
     </>
   )

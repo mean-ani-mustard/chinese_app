@@ -1,3 +1,4 @@
+import { msg } from '../../i18n/i18n.ts'
 import type { MixUp, MixUps } from '../../types.ts'
 import { makeChoice } from './choice.ts'
 import { comparisonRow, sentencePrompt, shortMeaning, type PoolWord, type PracticeContext } from './context.ts'
@@ -65,15 +66,14 @@ export function mixUpQuestion(
   const otherEntry = ctx.dictionary.lookup(other)[0]
   if (!entry || !otherEntry) return null
   const target: PoolWord = { word: asked, entry, sentence: sentences.get(asked) }
-  const times = pair.misses === 1 ? 'once' : `${pair.misses} times`
   return makeChoice(
     {
       kind: 'mix-up',
-      label: 'Your mix-ups',
-      instruction: 'Which one means this?',
+      label: msg('practice.mixUps'),
+      instruction: msg('quiz.whichOneMeans'),
       target: asked,
       prompt: { meaning: shortMeaning(asked, entry), sentence: sentencePrompt(target) },
-      note: `You've taken these two for each other ${times}.`,
+      note: msg('note.mixUp', { count: pair.misses }),
     },
     { option: { text: asked, chinese: true }, row: comparisonRow(asked, true, ctx.dictionary, entry) },
     [{ option: { text: other, chinese: true }, row: comparisonRow(other, false, ctx.dictionary, otherEntry) }],

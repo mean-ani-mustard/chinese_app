@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useI18n } from '../i18n/context.ts'
 import type { LibraryText } from '../types.ts'
 import styles from './LibraryView.module.css'
 
@@ -12,17 +13,16 @@ interface LibraryViewProps {
 const countCharacters = (text: string) => text.match(/\p{Script=Han}/gu)?.length ?? 0
 
 export default function LibraryView({ texts, onOpen, onAdd, onDelete }: LibraryViewProps) {
+  const { t, date } = useI18n()
   const [confirmingId, setConfirmingId] = useState<string | null>(null)
 
   if (texts.length === 0) {
     return (
       <section className={styles.empty}>
-        <h1 className={styles.title}>Your texts</h1>
-        <p className={styles.emptyText}>
-          Paste an article, a novel chapter or subtitles. Every text you add stays here, so you can come back to it.
-        </p>
+        <h1 className={styles.title}>{t('library.title')}</h1>
+        <p className={styles.emptyText}>{t('library.emptyText')}</p>
         <button type="button" className="btn btn-primary" onClick={onAdd}>
-          Add a text
+          {t('library.add')}
         </button>
       </section>
     )
@@ -34,10 +34,10 @@ export default function LibraryView({ texts, onOpen, onAdd, onDelete }: LibraryV
     <section>
       <div className={styles.heading}>
         <h1 className={styles.title}>
-          Your texts <span className={styles.count}>{texts.length}</span>
+          {t('library.title')} <span className={styles.count}>{texts.length}</span>
         </h1>
         <button type="button" className="btn btn-primary" onClick={onAdd}>
-          Add a text
+          {t('library.add')}
         </button>
       </div>
       <ul className={styles.list}>
@@ -51,28 +51,30 @@ export default function LibraryView({ texts, onOpen, onAdd, onDelete }: LibraryV
                 {text.content.replace(/\s+/g, ' ').slice(0, 80)}
               </span>
               <span className={styles.meta}>
-                {countCharacters(text.content).toLocaleString()} characters · added{' '}
-                {new Date(text.createdAt).toLocaleDateString()}
+                {t('library.meta', {
+                  count: countCharacters(text.content),
+                  date: date(text.createdAt, 'dayMonthYear'),
+                })}
               </span>
             </button>
             {confirmingId === text.id ? (
               <div className={styles.confirm}>
-                <span>Delete this text? Your saved words stay.</span>
+                <span>{t('library.confirmDelete')}</span>
                 <button type="button" className="btn btn-small btn-accent" onClick={() => onDelete(text.id)}>
-                  Delete
+                  {t('common.delete')}
                 </button>
                 <button type="button" className="btn btn-small btn-ghost" onClick={() => setConfirmingId(null)}>
-                  Keep
+                  {t('common.keep')}
                 </button>
               </div>
             ) : (
               <button
                 type="button"
                 className="btn btn-small btn-ghost"
-                aria-label={`Delete ${text.title}`}
+                aria-label={t('library.deleteLabel', { title: text.title })}
                 onClick={() => setConfirmingId(text.id)}
               >
-                Delete
+                {t('common.delete')}
               </button>
             )}
           </li>

@@ -2,12 +2,15 @@
 // width. Every chart has a hover and keyboard readout and a table view with the same numbers.
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { cx } from '../../lib/classNames.ts'
-import { formatCount, formatPercent } from '../../lib/progress.ts'
+import { useI18n } from '../../i18n/context.ts'
 import styles from './Progress.module.css'
 
 // A tap on a phone ends with the pointer "leaving", which would hide the readout at once; there the
 // readout stays until you tap elsewhere.
 const leftWithMouse = (event: PointerEvent) => event.pointerType === 'mouse'
+
+// Positions and widths in CSS, which always want "87%" whatever the interface language.
+const cssPercent = (ratio: number) => `${Math.round(ratio * 100)}%`
 
 // --- Frame ---
 
@@ -20,6 +23,7 @@ interface ChartFigureProps {
 }
 
 export function ChartFigure({ title, caption, table, children }: ChartFigureProps) {
+  const { t } = useI18n()
   const [showTable, setShowTable] = useState(false)
   const titleId = useId()
   return (
@@ -30,7 +34,7 @@ export function ChartFigure({ title, caption, table, children }: ChartFigureProp
         </h3>
         {table && (
           <button type="button" className="btn btn-ghost btn-small" onClick={() => setShowTable((current) => !current)}>
-            {showTable ? 'Show chart' : 'Show table'}
+            {showTable ? t('chart.showChart') : t('chart.showTable')}
           </button>
         )}
       </div>
@@ -145,6 +149,7 @@ function niceTicks(max: number): number[] {
 }
 
 export function ColumnChart({ data, label, height = 140 }: { data: ColumnDatum[]; label: string; height?: number }) {
+  const i18n = useI18n()
   const [active, setActive] = useState<number | null>(null)
   const [spoken, setSpoken] = useState('')
   const max = Math.max(0, ...data.map((datum) => datum.value))
@@ -173,13 +178,13 @@ export function ColumnChart({ data, label, height = 140 }: { data: ColumnDatum[]
       <div className={styles.plot} style={{ height }}>
         {ticks.map((tick) => (
           <div key={tick} className={cx(styles.gridline, tick === 0 && styles.baseline)} style={{ bottom: heightOf(tick) }}>
-            <span className={styles.tick}>{formatCount(tick)}</span>
+            <span className={styles.tick}>{i18n.count(tick)}</span>
           </div>
         ))}
         <div
           className={styles.columns}
           role="group"
-          aria-label={`${label}. Use the arrow keys to read each bar.`}
+          aria-label={i18n.t('chart.keyboard', { label })}
           tabIndex={0}
           onKeyDown={onKeyDown}
           onFocus={() => show(active ?? data.length - 1)}
@@ -193,7 +198,7 @@ export function ColumnChart({ data, label, height = 140 }: { data: ColumnDatum[]
                   className={cx(styles.column, active === index && styles.columnActive)}
                   style={{ height: heightOf(datum.value) }}
                 >
-                  {index === peak && <span className={styles.capLabel}>{formatCount(datum.value)}</span>}
+                  {index === peak && <span className={styles.capLabel}>{i18n.count(datum.value)}</span>}
                 </div>
               )}
               {active === index && (
@@ -235,7 +240,9 @@ export interface Segment {
 
 const SEGMENT_GAP = 2
 
-export function SegmentedBar({ segments, unit }: { segments: Segment[]; unit: [singular: string, plural: string] }) {
+// `amount` writes a value with its unit, in the interface language ("12 words").
+export function SegmentedBar({ segments, amount }: { segments: Segment[]; amount: (value: number) => string }) {
+  const i18n = useI18n()
   const barRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
   const [active, setActive] = useState<string | null>(null)
@@ -251,14 +258,13 @@ export function SegmentedBar({ segments, unit }: { segments: Segment[]; unit: [s
   const total = segments.reduce((sum, segment) => sum + segment.value, 0)
   const shown = segments.filter((segment) => segment.value > 0)
   const room = width - SEGMENT_GAP * (shown.length - 1)
-  const amount = (value: number) => `${formatCount(value)} ${value === 1 ? unit[0] : unit[1]}`
 
   return (
     <div>
       <div ref={barRef} className={styles.segments} style={{ gap: SEGMENT_GAP }}>
         {shown.map((segment, index) => {
           const share = segment.value / total
-          const percent = formatPercent(share)
+          const percent = i18n.percent(share)
           // The share is printed only where it fits with padding on both sides (about 7.5px a
           // character at this size); otherwise the readout and the table carry it.
           const fits = share * room >= percent.length * 7.5 + 16
@@ -279,7 +285,7 @@ export function SegmentedBar({ segments, unit }: { segments: Segment[]; unit: [s
               {active === segment.id && (
                 <Tip
                   value={amount(segment.value)}
-                  lines={[segment.label, `${percent} of all`]}
+                  lines={[segment.label, i18n.t('chart.ofAll', { percent })]}
                   align={index === 0 ? 'start' : index === shown.length - 1 ? 'end' : 'center'}
                 />
               )}
@@ -292,7 +298,7 @@ export function SegmentedBar({ segments, unit }: { segments: Segment[]; unit: [s
           <li key={segment.id} className={styles.legendItem}>
             <span className={styles.swatch} style={{ background: segment.color }} aria-hidden="true" />
             {segment.label}
-            <span className={styles.legendValue}>{formatCount(segment.value)}</span>
+            <span className={styles.legendValue}>{i18n.count(segment.value)}</span>
           </li>
         ))}
       </ul>
@@ -317,7 +323,7 @@ export function MeterList({ rows }: { rows: MeterRow[] }) {
         <li key={row.id} className={styles.meterRow}>
           <span className={styles.meterName}>{row.name}</span>
           <span className={styles.meterTrack} aria-hidden="true">
-            <span className={styles.meterFill} style={{ width: formatPercent(row.ratio) }} />
+            <span className={styles.meterFill} style={{ width: cssPercent(row.ratio) }} />
           </span>
           <span className={styles.meterFigure}>
             {row.figure} <span className={styles.meterDetail}>{row.detail}</span>
@@ -342,7 +348,7 @@ export interface DumbbellRow {
 }
 
 export function Dumbbell({ rows, beforeLabel, afterLabel }: { rows: DumbbellRow[]; beforeLabel: string; afterLabel: string }) {
-  const at = (ratio: number) => formatPercent(ratio)
+  const at = cssPercent
   return (
     <div>
       <ul className={styles.legend}>

@@ -1,3 +1,5 @@
+import type { Msg } from '../../i18n/i18n.ts'
+
 export type QuizKind = 'word-meaning' | 'meaning-word' | 'fill-gap' | 'word-pinyin'
 export type LookalikeKind = 'shared-parts' | 'shared-character' | 'same-pinyin'
 export type PracticeKind = QuizKind | LookalikeKind | 'tones' | 'mix-up'
@@ -20,12 +22,13 @@ export interface Prompt {
 interface QuestionBase {
   id: string
   kind: PracticeKind
-  label: string
-  instruction: string
+  // What the screen shows, as messages so they appear in the interface language.
+  label: Msg
+  instruction: Msg
   target: string
   prompt: Prompt
   comparison: ComparisonRow[]
-  note?: string
+  note?: Msg
 }
 
 export interface ChoiceOption {

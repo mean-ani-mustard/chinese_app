@@ -11,6 +11,8 @@ import { useAccount } from './hooks/useAccount.ts'
 import { useCloudCollection, useCloudField, useCloudRecord } from './hooks/useCloudData.ts'
 import { useNow } from './hooks/useNow.ts'
 import { useStoredState } from './hooks/useStoredState.ts'
+import { I18nContext } from './i18n/context.ts'
+import { createI18n, detectLanguage, isLanguage, type I18n, type Language } from './i18n/i18n.ts'
 import { loadDictionary, sharedOtherForm, type Dictionary } from './lib/dictionary.ts'
 import { mixUpKey, recordMix, recordMixResult } from './lib/practice/mixups.ts'
 import { pairKey } from './lib/practice/tones.ts'
@@ -77,16 +79,22 @@ const byCreation = (a: Folder, b: Folder) => (a.createdAt ?? 0) - (b.createdAt ?
 const byDate = (a: DayLog, b: DayLog) => a.date.localeCompare(b.date)
 const byLastMissed = (a: MixUp, b: MixUp) => a.lastMissed - b.lastMissed
 
-function describeMove(texts: number, words: number): string {
-  const parts = [texts && `${texts} text${texts > 1 ? 's' : ''}`, words && `${words} word${words > 1 ? 's' : ''}`]
-  return parts.filter(Boolean).join(' and ') || 'your saved data'
+function describeMove(i18n: I18n, texts: number, words: number): string {
+  const parts = [
+    texts > 0 ? i18n.t('app.movedTexts', { count: texts }) : '',
+    words > 0 ? i18n.t('app.movedWords', { count: words }) : '',
+  ].filter(Boolean)
+  return parts.length > 0 ? i18n.list(parts) : i18n.t('app.movedData')
 }
 
 export default function App() {
   const [dictionary, setDictionary] = useState<Dictionary | null>(null)
   const [loadError, setLoadError] = useState('')
   const [syncError, setSyncError] = useState('')
-  const [notice, setNotice] = useState('')
+  // What moved from this device into the account at sign-in, and why a move failed, kept as data so
+  // the banner speaks whichever language is chosen when it shows.
+  const [moved, setMoved] = useState<{ texts: number; words: number } | null>(null)
+  const [moveError, setMoveError] = useState('')
   const [accountOpen, setAccountOpen] = useState(false)
   const reportSyncError = useCallback((message: string) => setSyncError(message), [])
 
@@ -114,6 +122,12 @@ export default function App() {
   const [mixUps, setMixUps, mixUpsLoaded] = uid ? accountMixUps : deviceMixUps
   // Settings such as the pinyin mode and the open text belong to this device, signed in or not.
   const [settings, setSettings, settingsLoaded] = useStoredState<Settings>('settings', DEFAULT_SETTINGS, legacySettings)
+  const language: Language = isLanguage(settings.language) ? settings.language : detectLanguage()
+  const i18n = useMemo(() => createI18n(language), [language])
+  const { t } = i18n
+  useEffect(() => {
+    document.documentElement.lang = language
+  }, [language])
 
   const [view, setView] = useState<View>('texts')
   const [editingTextId, setEditingTextId] = useState<string | null>(null)
@@ -167,9 +181,9 @@ export default function App() {
           setDeviceToneStats(NO_TONE_STATS)
           setDevicePracticeLog(NO_PRACTICE_LOG)
           setDeviceMixUps(NO_MIX_UPS)
-          setNotice(`Moved ${describeMove(moved.texts, moved.words)} from this device into your account.`)
+          setMoved({ texts: moved.texts, words: moved.words })
         },
-        (error: unknown) => reportSyncError(`Couldn't move this device's data into your account: ${String(error)}`),
+        (error: unknown) => setMoveError(String(error)),
       )
       .finally(() => {
         moving.current = false
@@ -195,7 +209,6 @@ export default function App() {
     setDeviceToneStats,
     setDevicePracticeLog,
     setDeviceMixUps,
-    reportSyncError,
   ])
 
   useEffect(() => {
@@ -386,11 +399,11 @@ export default function App() {
   if (loadError) {
     content = (
       <p className={styles.status} role="alert">
-        {loadError} Reload the page to try again.
+        {t('app.reloadToRetry', { error: loadError })}
       </p>
     )
   } else if (!loaded) {
-    content = status('Loading your library…')
+    content = status(t('app.loadingLibrary'))
   } else if (view === 'words') {
     content = (
       <SavedWordsView
@@ -423,13 +436,13 @@ export default function App() {
         onReviewed={recordReview}
       />
     ) : (
-      status('Loading the dictionary…')
+      status(t('app.loadingDictionary'))
     )
   } else if (editingTextId) {
     content = (
       <PasteView
         key={editingTextId}
-        heading={editingText ? 'Edit text' : 'Add a text'}
+        heading={editingText ? t('paste.headingEdit') : t('paste.headingAdd')}
         initialTitle={editingText?.title ?? ''}
         initialText={editingText?.content ?? ''}
         onSubmit={saveText}
@@ -457,7 +470,7 @@ export default function App() {
         onBack={closeText}
       />
     ) : (
-      status('Loading the dictionary…')
+      status(t('app.loadingDictionary'))
     )
   } else {
     content = (
@@ -466,50 +479,61 @@ export default function App() {
   }
 
   return (
-    <div className={styles.app}>
-      <Header
-        view={view}
-        onViewChange={changeView}
-        savedCount={savedWords.length}
-        dueCount={dueCount}
-        account={account.state}
-        onOpenAccount={() => setAccountOpen(true)}
-      />
-      {(notice || syncError) && (
-        <div className={styles.banners}>
-          {notice && (
-            <p className={styles.notice} role="status">
-              {notice}
-              <button type="button" className="btn btn-ghost btn-small" onClick={() => setNotice('')}>
-                Dismiss
-              </button>
-            </p>
-          )}
-          {syncError && (
-            <p className={styles.syncError} role="alert">
-              {syncError}
-              <button type="button" className="btn btn-ghost btn-small" onClick={() => setSyncError('')}>
-                Dismiss
-              </button>
-            </p>
-          )}
-        </div>
-      )}
-      <main className={styles.main}>{content}</main>
-      <AccountDialog
-        open={accountOpen}
-        state={account.state}
-        connect={account.connect}
-        onUserUpdated={account.updateUser}
-        onClose={() => setAccountOpen(false)}
-      />
-      <footer className={styles.footer}>
-        Dictionary: <a href="https://cc-cedict.org/wiki/">CC-CEDICT</a>
-        {dictionary && ` (${dictionary.version.slice(0, 10)})`}, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.
-        Word frequencies: <a href="https://github.com/fxsjy/jieba">jieba</a>, MIT. Character parts:{' '}
-        <a href="https://github.com/skishore/makemeahanzi">Make Me a Hanzi</a>,{' '}
-        <a href="https://www.gnu.org/licenses/lgpl-3.0.html">LGPL 3.0</a>.
-      </footer>
-    </div>
+    <I18nContext.Provider value={i18n}>
+      <div className={styles.app}>
+        <Header
+          view={view}
+          onViewChange={changeView}
+          savedCount={savedWords.length}
+          dueCount={dueCount}
+          account={account.state}
+          onOpenAccount={() => setAccountOpen(true)}
+          onLanguageChange={(next) => setSettings((current) => ({ ...current, language: next }))}
+        />
+        {(moved || moveError || syncError) && (
+          <div className={styles.banners}>
+            {moved && (
+              <p className={styles.notice} role="status">
+                {t('app.moved', { what: describeMove(i18n, moved.texts, moved.words) })}
+                <button type="button" className="btn btn-ghost btn-small" onClick={() => setMoved(null)}>
+                  {t('common.dismiss')}
+                </button>
+              </p>
+            )}
+            {(moveError || syncError) && (
+              <p className={styles.syncError} role="alert">
+                {moveError ? t('app.moveFailed', { error: moveError }) : syncError}
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-small"
+                  onClick={() => {
+                    setMoveError('')
+                    setSyncError('')
+                  }}
+                >
+                  {t('common.dismiss')}
+                </button>
+              </p>
+            )}
+          </div>
+        )}
+        <main className={styles.main}>{content}</main>
+        <AccountDialog
+          open={accountOpen}
+          state={account.state}
+          connect={account.connect}
+          onUserUpdated={account.updateUser}
+          onClose={() => setAccountOpen(false)}
+        />
+        <footer className={styles.footer}>
+          {t('footer.dictionary')} <a href="https://cc-cedict.org/wiki/">CC-CEDICT</a>
+          {dictionary && ` (${dictionary.version.slice(0, 10)})`},{' '}
+          <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. {t('footer.frequencies')}{' '}
+          <a href="https://github.com/fxsjy/jieba">jieba</a>, MIT. {t('footer.characters')}{' '}
+          <a href="https://github.com/skishore/makemeahanzi">Make Me a Hanzi</a>,{' '}
+          <a href="https://www.gnu.org/licenses/lgpl-3.0.html">LGPL 3.0</a>.
+        </footer>
+      </div>
+    </I18nContext.Provider>
   )
 }

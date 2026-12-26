@@ -1,3 +1,4 @@
+import { msg, type Msg } from '../../i18n/i18n.ts'
 import { distinctReadings } from '../dictionary.ts'
 import { comparisonRow, type PoolWord, type PracticeContext } from './context.ts'
 import type { ToneQuestion } from './types.ts'
@@ -43,16 +44,16 @@ export function toneQuestion(target: PoolWord, ctx: PracticeContext, options: To
   const hasYiOrBu = /[一不]/.test(target.word)
   if (options.mode === 'hear' && (hasThirdToneRun || hasYiOrBu)) return null
 
-  let note: string | undefined
-  if (hasThirdToneRun) note = 'Two 3rd tones in a row: in speech the first one rises like a 2nd tone. The answer uses the dictionary tones.'
-  else if (hasYiOrBu) note = '一 and 不 change tone in speech before some tones. The answer uses their dictionary tones.'
+  let note: Msg | undefined
+  if (hasThirdToneRun) note = msg('note.thirdTones')
+  else if (hasYiOrBu) note = msg('note.yiBu')
 
   return {
     type: 'tones',
     id: '',
     kind: 'tones',
-    label: options.pairsOnly ? 'Tone pairs' : 'Tones',
-    instruction: options.mode === 'hear' ? 'Listen, then pick the tone of each syllable.' : 'Pick the tone of each syllable.',
+    label: msg(options.pairsOnly ? 'kind.tone-pairs' : 'kind.tones'),
+    instruction: msg(options.mode === 'hear' ? 'quiz.listenPickTones' : 'quiz.pickTones'),
     target: target.word,
     prompt: options.mode === 'see' ? { chinese: target.word } : {},
     syllables,

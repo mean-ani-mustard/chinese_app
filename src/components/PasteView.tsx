@@ -1,4 +1,6 @@
 import { useState, type FormEvent } from 'react'
+import { useI18n } from '../i18n/context.ts'
+import type { MessageKey } from '../i18n/i18n.ts'
 import styles from './PasteView.module.css'
 
 const SAMPLE_TITLE = '读书之乐'
@@ -28,21 +30,22 @@ function titleFrom(text: string): string {
 export default function PasteView({ heading, initialTitle, initialText, onSubmit, onCancel }: PasteViewProps) {
   const [title, setTitle] = useState(initialTitle)
   const [draft, setDraft] = useState(initialText)
-  const [error, setError] = useState('')
+  const { t } = useI18n()
+  const [error, setError] = useState<MessageKey | null>(null)
 
   const updateDraft = (value: string) => {
     setDraft(value)
-    setError('')
+    setError(null)
   }
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!draft.trim()) {
-      setError('Paste some Chinese text first.')
+      setError('paste.errorEmpty')
       return
     }
     if (new TextEncoder().encode(draft).length > MAX_TEXT_BYTES) {
-      setError('This text is too long to save: about 300,000 characters at most. Split it into parts.')
+      setError('paste.errorTooLong')
       return
     }
     onSubmit(title.trim() || titleFrom(draft), draft)
@@ -51,16 +54,14 @@ export default function PasteView({ heading, initialTitle, initialText, onSubmit
   return (
     <form className={styles.form} onSubmit={handleSubmit}>
       <h1 className={styles.title}>{heading}</h1>
-      <p className={styles.hint}>
-        An article, a novel chapter, subtitles: any Chinese text. Then tap any word to look it up.
-      </p>
+      <p className={styles.hint}>{t('paste.hint')}</p>
       <input
         className={styles.titleInput}
         lang="zh"
         value={title}
         onChange={(event) => setTitle(event.target.value)}
-        placeholder="Title (optional)"
-        aria-label="Title"
+        placeholder={t('paste.titlePlaceholder')}
+        aria-label={t('paste.titleLabel')}
       />
       <textarea
         className={styles.textarea}
@@ -68,18 +69,18 @@ export default function PasteView({ heading, initialTitle, initialText, onSubmit
         value={draft}
         onChange={(event) => updateDraft(event.target.value)}
         placeholder="粘贴中文文章、小说章节或字幕"
-        aria-label="Chinese text"
+        aria-label={t('paste.textLabel')}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? 'paste-error' : undefined}
       />
       {error && (
         <p id="paste-error" className={styles.error} role="alert">
-          {error}
+          {t(error)}
         </p>
       )}
       <div className={styles.actions}>
         <button type="submit" className="btn btn-primary">
-          Save and read
+          {t('paste.submit')}
         </button>
         <button
           type="button"
@@ -89,10 +90,10 @@ export default function PasteView({ heading, initialTitle, initialText, onSubmit
             updateDraft(SAMPLE_TEXT)
           }}
         >
-          Use sample text
+          {t('paste.sample')}
         </button>
         <button type="button" className="btn btn-ghost" onClick={onCancel}>
-          Cancel
+          {t('common.cancel')}
         </button>
       </div>
     </form>

@@ -11,6 +11,8 @@ import {
   type ColumnDatum,
   type Segment,
 } from './charts.tsx'
+import { useI18n } from '../../i18n/context.ts'
+import type { I18n, MessageKey } from '../../i18n/i18n.ts'
 import { activeMixUps, RETIRE_AFTER } from '../../lib/practice/mixups.ts'
 import { lastDays } from '../../lib/practiceLog.ts'
 import {
@@ -20,59 +22,64 @@ import {
   dayStreak,
   drillResults,
   forecast,
-  formatCount,
-  formatPercent,
   MIN_ANSWERS,
   reliableAccuracy,
   retiredMixUps,
   stageCounts,
   summarize,
   tonePairTrends,
+  type ActivityBar,
 } from '../../lib/progress.ts'
 import type { ReviewStage } from '../../lib/review.ts'
 import type { MixUps, PracticeLog, SavedWord, Tally, ToneStats } from '../../types.ts'
 import styles from './Progress.module.css'
 
-const RANGES = [
-  { days: 7, label: '7 days', period: 'the last 7 days' },
-  { days: 30, label: '30 days', period: 'the last 30 days' },
-  { days: 84, label: '12 weeks', period: 'the last 12 weeks' },
+// `period` goes inside a sentence and `recent` stands alone; Georgian words the two differently.
+const RANGES: { days: number; label: MessageKey; period: MessageKey; recent: MessageKey }[] = [
+  { days: 7, label: 'progress.range7', period: 'progress.period7', recent: 'progress.recent7' },
+  { days: 30, label: 'progress.range30', period: 'progress.period30', recent: 'progress.recent30' },
+  { days: 84, label: 'progress.range84', period: 'progress.period84', recent: 'progress.recent84' },
 ]
 
 // New to mature reads light to dark: an ordinal ramp, so the order shows in the colour.
-const STAGES: (Omit<Segment, 'id' | 'value'> & { id: ReviewStage })[] = [
-  { id: 'new', label: 'New', color: 'var(--purple-300)', ink: 'var(--ink-on-light)' },
-  { id: 'learning', label: 'Learning', color: 'var(--purple-400)', ink: 'var(--ink-on-dark)' },
-  { id: 'young', label: 'Young', color: 'var(--purple-500)', ink: 'var(--ink-on-dark)' },
-  { id: 'mature', label: 'Mature', color: 'var(--purple-650)', ink: 'var(--ink-on-dark)' },
+const STAGES: { id: ReviewStage; label: MessageKey; color: string; ink: string }[] = [
+  { id: 'new', label: 'stage.new', color: 'var(--purple-300)', ink: 'var(--ink-on-light)' },
+  { id: 'learning', label: 'stage.learning', color: 'var(--purple-400)', ink: 'var(--ink-on-dark)' },
+  { id: 'young', label: 'stage.young', color: 'var(--purple-500)', ink: 'var(--ink-on-dark)' },
+  { id: 'mature', label: 'stage.mature', color: 'var(--purple-650)', ink: 'var(--ink-on-dark)' },
 ]
-
-const weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'short' })
-const longDay = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
-const shortDay = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' })
 
 const fromKey = (key: string) => {
   const [year, month, day] = key.split('-').map(Number)
   return new Date(year, month - 1, day)
 }
-const plural = (count: number, word: string) => `${formatCount(count)} ${word}${count === 1 ? '' : 's'}`
 const toneLabel = (tone: string) => (tone === '5' ? '·' : tone)
-const toneWords = (tone: string) => (tone === '5' ? 'neutral' : tone)
-const percentOr = (tally: Tally, fallback: string) => {
+const toneWords = ({ t }: I18n, tone: string) => (tone === '5' ? t('tone.neutral') : tone)
+const percentOr = ({ percent }: I18n, tally: Tally, fallback: string) => {
   const ratio = accuracyOf(tally)
-  return ratio === null ? fallback : formatPercent(ratio)
+  return ratio === null ? fallback : percent(ratio)
 }
 
 // A percentage once there are enough answers to judge; until then, just how many there were.
-const shareOrCount = (tally: Tally) => {
+const shareOrCount = (i18n: I18n, tally: Tally) => {
   const count = answerCount(tally)
   if (count === 0) return '–'
-  if (count < MIN_ANSWERS) return count === 1 ? '1 try' : `${count} tries`
-  return percentOr(tally, '–')
+  return count < MIN_ANSWERS ? i18n.t('unit.try', { count }) : percentOr(i18n, tally, '–')
 }
 
-const inWords = (tally: Tally) =>
-  answerCount(tally) === 0 ? 'not practised' : `${percentOr(tally, '–')} of ${plural(answerCount(tally), 'answer')}`
+const inWords = (i18n: I18n, tally: Tally) =>
+  answerCount(tally) === 0
+    ? i18n.t('progress.notPractised')
+    : i18n.t('progress.ofAnswers', {
+        percent: percentOr(i18n, tally, '–'),
+        answers: i18n.t('unit.answer', { count: answerCount(tally) }),
+      })
+
+// A drill recorded under a kind this version doesn't know shows as it was stored.
+const drillName = (i18n: I18n, kind: string) => {
+  const key = `kind.${kind}`
+  return i18n.has(key) ? i18n.t(key) : kind
+}
 
 interface ProgressViewProps {
   savedWords: SavedWord[]
@@ -82,56 +89,69 @@ interface ProgressViewProps {
 }
 
 export default function ProgressView({ savedWords, practiceLog, toneStats, mixUps }: ProgressViewProps) {
+  const i18n = useI18n()
+  const { t } = i18n
   const [rangeDays, setRangeDays] = useState(30)
   // Fixed when the page opens, so every number on it is counted from the same moment.
   const [now] = useState(() => Date.now())
   const range = RANGES.find((item) => item.days === rangeDays) ?? RANGES[1]
+  const { days } = range
+  const period = t(range.period)
 
   const stages = useMemo(() => stageCounts(savedWords), [savedWords])
   const coming = useMemo(() => forecast(savedWords, 7, now), [savedWords, now])
   const streak = useMemo(() => dayStreak(practiceLog, now), [practiceLog, now])
-  const summary = useMemo(() => summarize(lastDays(practiceLog, range.days, now)), [practiceLog, range.days, now])
-  const bars = useMemo(() => activity(practiceLog, range.days, now), [practiceLog, range.days, now])
+  const summary = useMemo(() => summarize(lastDays(practiceLog, days, now)), [practiceLog, days, now])
+  const bars = useMemo(() => activity(practiceLog, days, now), [practiceLog, days, now])
   const practisedToday = summarize(lastDays(practiceLog, 1, now)).daysPractised > 0
   const pairs = activeMixUps(mixUps)
   const retired = retiredMixUps(mixUps)
 
   // --- Your words ---
 
-  const segments: Segment[] = STAGES.map((stage) => ({ ...stage, value: stages[stage.id] }))
+  const segments: Segment[] = STAGES.map((stage) => ({ ...stage, label: t(stage.label), value: stages[stage.id] }))
   const forecastData: ColumnDatum[] = coming.map((day, index) => ({
     id: String(day.date),
     value: day.due,
-    axisLabel: index === 0 ? 'Today' : weekday.format(day.date),
-    tipValue: plural(day.due, 'word'),
-    tipLines: [index === 0 ? 'Due today' : index === 1 ? 'Due tomorrow' : `Due ${longDay.format(day.date)}`],
+    axisLabel: index === 0 ? t('progress.today') : i18n.date(day.date, 'weekday'),
+    tipValue: t('unit.word', { count: day.due }),
+    tipLines: [
+      index === 0
+        ? t('progress.dueToday')
+        : index === 1
+          ? t('progress.dueTomorrow')
+          : t('progress.dueOn', { date: i18n.date(day.date, 'fullDay') }),
+    ],
   }))
 
   // --- Your practice ---
 
-  const weekly = range.days > 31
+  const weekly = days > 31
   const answers = answerCount(summary.answers)
+  const weekLabel = (bar: ActivityBar) =>
+    `${i18n.date(fromKey(bar.from), 'dayMonth')} – ${i18n.date(fromKey(bar.to), 'dayMonth')}`
   const activityData: ColumnDatum[] = bars.map((bar, index) => {
     const fromEnd = bars.length - 1 - index
     const count = answerCount(bar.answers)
     const ratio = accuracyOf(bar.answers)
     const when = weekly
-      ? `${shortDay.format(fromKey(bar.from))} – ${shortDay.format(fromKey(bar.to))}`
+      ? weekLabel(bar)
       : fromEnd === 0
-        ? 'Today'
-        : longDay.format(fromKey(bar.from))
+        ? t('progress.today')
+        : i18n.date(fromKey(bar.from), 'fullDay')
     let axisLabel: string | undefined
-    if (range.days <= 7) axisLabel = fromEnd === 0 ? 'Today' : weekday.format(fromKey(bar.from))
-    else if (fromEnd % (weekly ? 4 : 7) === 0) axisLabel = fromEnd === 0 && !weekly ? 'Today' : shortDay.format(fromKey(bar.from))
+    if (days <= 7) axisLabel = fromEnd === 0 ? t('progress.today') : i18n.date(fromKey(bar.from), 'weekday')
+    else if (fromEnd % (weekly ? 4 : 7) === 0)
+      axisLabel = fromEnd === 0 && !weekly ? t('progress.today') : i18n.date(fromKey(bar.from), 'dayMonth')
     return {
       id: bar.from,
       value: count,
       axisLabel,
-      tipValue: plural(count, 'answer'),
+      tipValue: t('unit.answer', { count }),
       tipLines: [
-        ...(ratio === null ? [] : [`${formatPercent(ratio)} right`]),
+        ...(ratio === null ? [] : [t('progress.right', { percent: i18n.percent(ratio) })]),
         when,
-        ...(bar.reviews > 0 ? [plural(bar.reviews, 'review')] : []),
+        ...(bar.reviews > 0 ? [t('unit.review', { count: bar.reviews })] : []),
       ],
     }
   })
@@ -142,72 +162,80 @@ export default function ProgressView({ savedWords, practiceLog, toneStats, mixUp
     <div className={styles.progress}>
       <section className={styles.section} aria-labelledby="progress-words">
         <h2 id="progress-words" className={styles.sectionTitle}>
-          Your words
+          {t('progress.yourWords')}
         </h2>
         <StatTiles
           stats={[
-            { label: 'Saved words', value: formatCount(savedWords.length) },
-            { label: 'Due today', value: formatCount(coming[0].due), detail: `${formatCount(coming[1].due)} tomorrow` },
+            { label: t('progress.savedWords'), value: i18n.count(savedWords.length) },
             {
-              label: 'Learned',
-              value: formatCount(stages.young + stages.mature),
-              detail: `${formatCount(stages.mature)} mature`,
+              label: t('progress.dueToday'),
+              value: i18n.count(coming[0].due),
+              detail: t('progress.tomorrow', { count: coming[1].due }),
             },
             {
-              label: 'Days in a row',
-              value: formatCount(streak),
-              detail: practisedToday ? 'Practised today' : streak > 0 ? 'Practise today to keep it' : 'Answer a question to start',
+              label: t('progress.learned'),
+              value: i18n.count(stages.young + stages.mature),
+              detail: t('progress.mature', { count: stages.mature }),
+            },
+            {
+              label: t('progress.streak'),
+              value: i18n.count(streak),
+              detail: practisedToday
+                ? t('progress.practisedToday')
+                : streak > 0
+                  ? t('progress.keepStreak')
+                  : t('progress.startStreak'),
             },
           ]}
         />
         <div className={styles.grid}>
           <ChartFigure
-            title="Where your words stand"
-            caption="Young words come back within three weeks; mature ones, three weeks or more."
+            title={t('progress.standTitle')}
+            caption={t('progress.standCaption')}
             table={
               savedWords.length > 0 && (
                 <DataTable
-                  columns={['Stage', 'Words', 'Share']}
+                  columns={[t('progress.colStage'), t('progress.colWords'), t('progress.colShare')]}
                   rows={segments.map((segment) => [
                     segment.label,
-                    formatCount(segment.value),
-                    formatPercent(segment.value / savedWords.length),
+                    i18n.count(segment.value),
+                    i18n.percent(segment.value / savedWords.length),
                   ])}
                 />
               )
             }
           >
             {savedWords.length > 0 ? (
-              <SegmentedBar segments={segments} unit={['word', 'words']} />
+              <SegmentedBar segments={segments} amount={(count) => t('unit.word', { count })} />
             ) : (
-              <EmptyNote>Save words while reading and they'll show up here.</EmptyNote>
+              <EmptyNote>{t('progress.standEmpty')}</EmptyNote>
             )}
           </ChartFigure>
           <ChartFigure
-            title="Due in the next 7 days"
-            caption="Today includes new words and anything overdue."
+            title={t('progress.dueTitle')}
+            caption={t('progress.dueCaption')}
             table={
               savedWords.length > 0 && (
                 <DataTable
-                  columns={['Day', 'Words due']}
+                  columns={[t('progress.colDay'), t('progress.colWordsDue')]}
                   rows={coming.map((day, index) => [
-                    index === 0 ? 'Today' : longDay.format(day.date),
-                    formatCount(day.due),
+                    index === 0 ? t('progress.today') : i18n.date(day.date, 'fullDay'),
+                    i18n.count(day.due),
                   ])}
                 />
               )
             }
           >
             {savedWords.length > 0 ? (
-              <ColumnChart data={forecastData} label="Words due on each of the next 7 days" height={120} />
+              <ColumnChart data={forecastData} label={t('progress.dueChart')} height={120} />
             ) : (
-              <EmptyNote>Nothing due yet.</EmptyNote>
+              <EmptyNote>{t('progress.dueEmpty')}</EmptyNote>
             )}
           </ChartFigure>
         </div>
         <ChartFigure
-          title="Your mix-ups"
-          caption={`Words you've taken for each other. ${RETIRE_AFTER} right in a row in the mix-up drill sorts a pair out.`}
+          title={t('practice.mixUps')}
+          caption={t('progress.mixCaption', { count: RETIRE_AFTER })}
         >
           {pairs.length > 0 ? (
             <ul className={styles.mixList}>
@@ -216,30 +244,28 @@ export default function ProgressView({ savedWords, practiceLog, toneStats, mixUp
                   <span className={styles.mixWords}>
                     <span lang="zh">{pair.words[0]}</span>
                     <span aria-hidden="true"> ↔ </span>
-                    <span className="visually-hidden"> and </span>
+                    <span className="visually-hidden"> {t('common.and')} </span>
                     <span lang="zh">{pair.words[1]}</span>
                   </span>
-                  <span className={styles.mixMisses}>
-                    {formatCount(pair.misses)} miss{pair.misses === 1 ? '' : 'es'}
-                  </span>
+                  <span className={styles.mixMisses}>{t('practice.misses', { count: pair.misses })}</span>
                   <span className={styles.mixStreak}>
                     <span className={styles.pips} aria-hidden="true">
                       {Array.from({ length: RETIRE_AFTER }, (_, index) => (
                         <span key={index} className={index < pair.streak ? `${styles.pip} ${styles.pipOn}` : styles.pip} />
                       ))}
                     </span>
-                    {pair.streak} of {RETIRE_AFTER} in a row
+                    {t('progress.inARow', { streak: pair.streak, total: RETIRE_AFTER })}
                   </span>
                 </li>
               ))}
             </ul>
           ) : (
-            <EmptyNote>No mix-ups yet. When you pick one word for another in a drill, the pair shows up here.</EmptyNote>
+            <EmptyNote>{t('progress.mixEmpty')}</EmptyNote>
           )}
           {(retired > 0 || pairs.length > 8) && (
             <p className={styles.mixFooter}>
-              {pairs.length > 8 && `${pairs.length - 8} more to practise. `}
-              {retired > 0 && `${plural(retired, 'pair')} sorted out so far.`}
+              {pairs.length > 8 && `${t('progress.moreToPractise', { count: pairs.length - 8 })} `}
+              {retired > 0 && t('progress.sortedOut', { pairs: t('unit.pair', { count: retired }) })}
             </p>
           )}
         </ChartFigure>
@@ -248,46 +274,59 @@ export default function ProgressView({ savedWords, practiceLog, toneStats, mixUp
       <section className={styles.section} aria-labelledby="progress-practice">
         <div className={styles.sectionHead}>
           <h2 id="progress-practice" className={styles.sectionTitle}>
-            Your practice
+            {t('progress.yourPractice')}
           </h2>
-          <div className="segmented" role="group" aria-label="Time range for your practice">
+          <div className="segmented" role="group" aria-label={t('progress.rangeLabel')}>
             {RANGES.map((item) => (
               <button
                 key={item.days}
                 type="button"
-                aria-pressed={item.days === range.days}
+                aria-pressed={item.days === days}
                 onClick={() => setRangeDays(item.days)}
               >
-                {item.label}
+                {t(item.label)}
               </button>
             ))}
           </div>
         </div>
         <StatTiles
           stats={[
-            { label: 'Answers', value: formatCount(answers) },
+            { label: t('progress.answers'), value: i18n.count(answers) },
             {
-              label: 'Accuracy',
-              value: percentOr(summary.answers, '–'),
-              detail: answers > 0 ? `${formatCount(summary.answers.right)} of ${formatCount(answers)} right` : undefined,
+              label: t('progress.accuracy'),
+              value: percentOr(i18n, summary.answers, '–'),
+              detail: answers > 0 ? t('progress.rightOf', { right: summary.answers.right, total: answers }) : undefined,
             },
-            { label: 'Days practised', value: formatCount(summary.daysPractised), detail: `of ${range.days}` },
-            { label: 'Reviews', value: formatCount(summary.reviews), detail: `${plural(summary.newWords, 'new word')}` },
+            {
+              label: t('progress.daysPractised'),
+              value: i18n.count(summary.daysPractised),
+              detail: t('common.ofCount', { count: days }),
+            },
+            {
+              label: t('progress.reviews'),
+              value: i18n.count(summary.reviews),
+              detail: t('unit.newWord', { count: summary.newWords }),
+            },
           ]}
         />
         <ChartFigure
-          title={weekly ? 'Answers per week' : 'Answers per day'}
-          caption="Reviews and drills both count."
+          title={weekly ? t('progress.perWeek') : t('progress.perDay')}
+          caption={t('progress.answersCaption')}
           table={
             answers > 0 && (
               <DataTable
-                columns={[weekly ? 'Week' : 'Day', 'Answers', 'Right', 'Reviews']}
+                columns={[
+                  weekly ? t('progress.colWeek') : t('progress.colDay'),
+                  t('progress.colAnswers'),
+                  t('progress.colRight'),
+                  t('progress.colReviews'),
+                ]}
                 rows={bars
                   .map((bar) => [
-                    weekly ? `${shortDay.format(fromKey(bar.from))} – ${shortDay.format(fromKey(bar.to))}` : longDay.format(fromKey(bar.from)),
-                    formatCount(answerCount(bar.answers)),
-                    percentOr(bar.answers, '–'),
-                    formatCount(bar.reviews),
+                    weekly ? weekLabel(bar) : i18n.date(fromKey(bar.from), 'fullDay'),
+                    i18n.count(answerCount(bar.answers)),
+                    percentOr(i18n, bar.answers, '–'),
+                    i18n.count(bar.reviews),
                   ])
                   .reverse()}
               />
@@ -295,34 +334,34 @@ export default function ProgressView({ savedWords, practiceLog, toneStats, mixUp
           }
         >
           {answers > 0 ? (
-            <ColumnChart data={activityData} label={`Answers per ${weekly ? 'week' : 'day'} in ${range.period}`} />
+            <ColumnChart data={activityData} label={t(weekly ? 'progress.perWeekIn' : 'progress.perDayIn', { period })} />
           ) : (
-            <EmptyNote>No practice in {range.period}.</EmptyNote>
+            <EmptyNote>{t('progress.noPractice', { period })}</EmptyNote>
           )}
         </ChartFigure>
-        <ChartFigure title="Accuracy by drill" caption="Weakest first. Each review counts toward the drill it used.">
+        <ChartFigure title={t('progress.accuracyTitle')} caption={t('progress.accuracyCaption')}>
           {drills.length > 0 ? (
             <MeterList
               rows={drills.map((drill) => ({
                 id: drill.kind,
-                name: drill.name,
+                name: drillName(i18n, drill.kind),
                 ratio: accuracyOf(drill.tally) ?? 0,
-                figure: percentOr(drill.tally, '–'),
-                detail: `of ${formatCount(answerCount(drill.tally))}`,
+                figure: percentOr(i18n, drill.tally, '–'),
+                detail: t('common.ofCount', { count: answerCount(drill.tally) }),
               }))}
             />
           ) : (
-            <EmptyNote>Answer a few questions and your accuracy for each drill shows here.</EmptyNote>
+            <EmptyNote>{t('progress.accuracyEmpty')}</EmptyNote>
           )}
         </ChartFigure>
         <ChartFigure
-          title="Tone pairs, before and now"
-          caption={`Two-syllable tone patterns: everything before ${range.period}, then ${range.period}. Weakest first; with fewer than ${MIN_ANSWERS} answers you see the count instead.`}
+          title={t('progress.toneTitle')}
+          caption={t('progress.toneCaption', { period, recent: t(range.recent), min: MIN_ANSWERS })}
         >
           {trends.length > 0 ? (
             <Dumbbell
-              beforeLabel="Before"
-              afterLabel={range.period.replace('the last', 'Last')}
+              beforeLabel={t('progress.before')}
+              afterLabel={t(range.recent)}
               rows={trends.map((trend) => {
                 const [first, second] = trend.pair.split('-')
                 return {
@@ -330,13 +369,19 @@ export default function ProgressView({ savedWords, practiceLog, toneStats, mixUp
                   name: `${toneLabel(first)} + ${toneLabel(second)}`,
                   before: reliableAccuracy(trend.before),
                   after: reliableAccuracy(trend.recent),
-                  figure: `${shareOrCount(trend.before)} → ${shareOrCount(trend.recent)}`,
-                  description: `Tones ${toneWords(first)} and ${toneWords(second)}: ${inWords(trend.before)} before, ${inWords(trend.recent)} in ${range.period}.`,
+                  figure: `${shareOrCount(i18n, trend.before)} → ${shareOrCount(i18n, trend.recent)}`,
+                  description: t('progress.toneDescription', {
+                    first: toneWords(i18n, first),
+                    second: toneWords(i18n, second),
+                    beforeResult: inWords(i18n, trend.before),
+                    recentResult: inWords(i18n, trend.recent),
+                    period,
+                  }),
                 }
               })}
             />
           ) : (
-            <EmptyNote>Practise two-syllable tones and each pattern shows here, before and now.</EmptyNote>
+            <EmptyNote>{t('progress.toneEmpty')}</EmptyNote>
           )}
         </ChartFigure>
       </section>

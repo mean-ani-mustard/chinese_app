@@ -1,6 +1,8 @@
 import { Fragment, type Ref } from 'react'
 import DefinitionText from './DefinitionText.tsx'
 import FolderChips from './FolderChips.tsx'
+import { useI18n } from '../i18n/context.ts'
+import { usageLabel } from '../i18n/i18n.ts'
 import { cx } from '../lib/classNames.ts'
 import { distinctReadings, otherForm, sharedOtherForm, type DictEntry } from '../lib/dictionary.ts'
 import { describeEntry, partsToText, scriptOf } from '../lib/definitions.ts'
@@ -40,13 +42,14 @@ export default function WordPanel({
   onChooseReading,
   onClose,
 }: WordPanelProps) {
+  const { t } = useI18n()
   const sharedForm = sharedOtherForm(word, entries)
   const isSaved = saved !== undefined
   const readings = distinctReadings(entries)
   const chosenReading = saved?.pinyin ?? readings[0]?.pinyin
 
   return (
-    <section ref={ref} className={styles.panel} aria-label={`Dictionary entry for ${word}`}>
+    <section ref={ref} className={styles.panel} aria-label={t('panel.label', { word })}>
       <div className={styles.header}>
         <h2 className={styles.headword} lang="zh">
           {word}
@@ -54,9 +57,9 @@ export default function WordPanel({
         </h2>
         <div className={styles.actions}>
           <button type="button" className={cx('btn', isSaved ? 'btn-saved' : 'btn-accent')} onClick={onToggleSaved}>
-            {isSaved ? '✓ Saved' : 'Save word'}
+            {isSaved ? t('panel.saved') : t('panel.save')}
           </button>
-          <button type="button" className="btn btn-ghost btn-icon" aria-label="Close" onClick={onClose}>
+          <button type="button" className="btn btn-ghost btn-icon" aria-label={t('common.close')} onClick={onClose}>
             ×
           </button>
         </div>
@@ -66,8 +69,8 @@ export default function WordPanel({
         <div className={styles.savedOptions}>
           {readings.length > 1 && (
             <div className={styles.optionRow}>
-              <span className={styles.optionLabel}>Reading here</span>
-              <div className={styles.chips} role="group" aria-label="Reading of this word in the text">
+              <span className={styles.optionLabel}>{t('panel.readingHere')}</span>
+              <div className={styles.chips} role="group" aria-label={t('panel.readingGroup')}>
                 {readings.map((entry) => (
                   <button
                     key={entry.pinyin}
@@ -83,7 +86,7 @@ export default function WordPanel({
             </div>
           )}
           <div className={styles.optionRow}>
-            <span className={styles.optionLabel}>Folders</span>
+            <span className={styles.optionLabel}>{t('panel.folders')}</span>
             <FolderChips
               folders={folders}
               selected={saved.folderIds}
@@ -95,19 +98,20 @@ export default function WordPanel({
       )}
 
       {entries.length === 0 ? (
-        <p className={styles.empty}>This word isn't in CC-CEDICT.</p>
+        <p className={styles.empty}>{t('panel.notInDictionary')}</p>
       ) : (
         entries.map((entry, index) => (
           <EntryView key={index} entry={entry} word={word} showOtherForm={!sharedForm} />
         ))
       )}
 
-      <p className={styles.keyHint}>← → next word · Esc to close</p>
+      <p className={styles.keyHint}>{t('panel.keyHint')}</p>
     </section>
   )
 }
 
 function EntryView({ entry, word, showOtherForm }: { entry: DictEntry; word: string; showOtherForm: boolean }) {
+  const i18n = useI18n()
   const { senses, measureWords } = describeEntry(entry, scriptOf(word, entry))
   const other = showOtherForm ? otherForm(entry, word) : null
 
@@ -126,7 +130,7 @@ function EntryView({ entry, word, showOtherForm }: { entry: DictEntry; word: str
           <li key={k}>
             {sense.labels.map((label) => (
               <span key={label} className="tag">
-                {label}
+                {usageLabel(i18n, label)}
               </span>
             ))}
             <DefinitionText parts={sense.parts} />
@@ -135,7 +139,7 @@ function EntryView({ entry, word, showOtherForm }: { entry: DictEntry; word: str
       </ol>
       {measureWords.length > 0 && (
         <p className={styles.measureWords}>
-          <span className={styles.measureLabel}>Measure word{measureWords.length > 1 ? 's' : ''}:</span>{' '}
+          <span className={styles.measureLabel}>{i18n.t('panel.measureWords', { count: measureWords.length })}</span>{' '}
           {measureWords.map((parts, k) => (
             <Fragment key={k}>
               {k > 0 && ', '}
