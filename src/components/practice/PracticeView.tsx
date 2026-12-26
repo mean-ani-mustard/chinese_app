@@ -3,6 +3,7 @@ import PracticeSession from './PracticeSession.tsx'
 import ProgressView from './ProgressView.tsx'
 import ReviewSession, { type ReviewAnswer } from './ReviewSession.tsx'
 import ToneGrid from './ToneGrid.tsx'
+import WritingView from '../writing/WritingView.tsx'
 import { useChineseVoice } from '../../hooks/useChineseVoice.ts'
 import { useNow } from '../../hooks/useNow.ts'
 import { rich, useI18n } from '../../i18n/context.ts'
@@ -96,7 +97,7 @@ export default function PracticeView({
   onAnswer,
   onReviewed,
 }: PracticeViewProps) {
-  const [tab, setTab] = useState<'practice' | 'progress'>('practice')
+  const [tab, setTab] = useState<'practice' | 'writing' | 'progress'>('practice')
   const [scheduler, setScheduler] = useState<Scheduler | null>(null)
   const [source, setSource] = useState(() =>
     initialFolderId ? `saved:${initialFolderId}` : savedWords.length >= 5 ? 'saved:all' : 'common:0',
@@ -242,12 +243,24 @@ export default function PracticeView({
         <button type="button" aria-pressed={tab === 'practice'} onClick={() => setTab('practice')}>
           {t('practice.tabPractice')}
         </button>
+        <button type="button" aria-pressed={tab === 'writing'} onClick={() => setTab('writing')}>
+          {t('practice.tabWriting')}
+        </button>
         <button type="button" aria-pressed={tab === 'progress'} onClick={() => setTab('progress')}>
           {t('practice.tabProgress')}
         </button>
       </div>
     </div>
   )
+
+  if (tab === 'writing') {
+    return (
+      <section>
+        {heading}
+        <WritingView savedWords={savedWords} />
+      </section>
+    )
+  }
 
   if (tab === 'progress') {
     return (

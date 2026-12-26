@@ -6,6 +6,9 @@ with the sentence you found them in. Works with simplified and traditional chara
 
 - **Texts:** a library of the texts you paste, with titles.
 - **Words:** your saved words, sorted into folders; a word can be in several folders.
+- **Writing:** tap any character in the dictionary panel, your words or a drill's answer to watch it being
+  written stroke by stroke, trace it, or write it from memory. The Writing page (under Practice) teaches
+  the basic strokes and the rules of stroke order.
 - **Practice:**
   - **Review:** spaced repetition with [FSRS](https://github.com/open-spaced-repetition/ts-fsrs),
     the scheduler Anki uses. Every saved word joins the review, comes back as one of the drills
@@ -57,6 +60,7 @@ shows the accounts and the stored data. Data is saved to `emulator-data/` when t
 | `npm run deploy` | Build the site and put it online, with the database rules |
 | `npm run dict -- <cedict file> public/cedict.json` | Rebuild the dictionary from CC-CEDICT |
 | `npm run frequency -- <jieba dict.txt> public/cedict.json public/word-frequency.json` | Rebuild word frequencies |
+| `npm run strokes -- <hanzi-writer-data folder> public/strokes` | Rebuild the stroke order |
 | `npm run characters -- <dictionary.txt> public/characters.json` | Rebuild the character parts |
 
 ## Putting it online
@@ -86,8 +90,9 @@ Then, every time: `npm run deploy`. It stops if `.env.production` is incomplete 
 ## Data sources and licenses
 
 The app's own code has no license yet. Reviews are scheduled with
-[ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) (MIT), installed from npm. The data
-files in `public/` come from three open projects, each under its own license; the full texts are
+[ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) (MIT) and characters are drawn with
+[Hanzi Writer](https://github.com/chanind/hanzi-writer) (MIT), both installed from npm. The data
+files in `public/` come from four open projects, each under its own license; the full texts are
 in [`LICENSES/`](LICENSES/).
 
 | File | Source | License |
@@ -95,9 +100,10 @@ in [`LICENSES/`](LICENSES/).
 | `public/cedict.json` | [CC-CEDICT](https://cc-cedict.org/wiki/), published by [MDBG](https://www.mdbg.net/chinese/dictionary?page=cc-cedict) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | `public/word-frequency.json` | `dict.txt` from [jieba](https://github.com/fxsjy/jieba), © 2013 Sun Junyi | MIT, see [`LICENSES/jieba-MIT.txt`](LICENSES/jieba-MIT.txt) |
 | `public/characters.json` | `dictionary.txt` from [Make Me a Hanzi](https://github.com/skishore/makemeahanzi), derived from Unihan and CJKlib | LGPL-3.0-or-later, see [`LICENSES/makemeahanzi-LGPL.txt`](LICENSES/makemeahanzi-LGPL.txt) (with the Unicode notice) and [`LICENSES/GPL-3.0.txt`](LICENSES/GPL-3.0.txt) |
+| `public/strokes/` | [hanzi-writer-data](https://github.com/chanind/hanzi-writer-data) 2.0.1, from Make Me a Hanzi and fonts by Arphic Technology | Arphic Public License, see [`LICENSES/arphic-public-license.txt`](LICENSES/arphic-public-license.txt) |
 
 Each JSON file is a converted copy of its source, made by the matching script in `scripts/`, and
-stays under the source's license. The app also credits all three in its footer.
+stays under the source's license. The app also credits all four in its footer.
 
 ### Updating the data
 
@@ -107,6 +113,7 @@ Download the source file, then run the matching command from the table above:
 - jieba: `jieba/dict.txt` from the jieba repository. Rebuild the dictionary first, because word
   frequencies are only kept for words CC-CEDICT knows.
 - Make Me a Hanzi: `dictionary.txt` from the Make Me a Hanzi repository.
+- Stroke order: the unpacked `hanzi-writer-data` package from npm (`npm pack hanzi-writer-data`).
 
 ## How the code is organized
 
@@ -138,6 +145,8 @@ src/
     pinyin.ts                    Converts "zhong1 guo2" to "zhōng guó"
     definitions.ts               Extracts usage labels, measure words and cross-references
     characters.ts                Character parts: radicals and sound parts
+    strokes.ts, strokeFiles.ts   Loads how a character is written, a small file at a time
+    writingLessons.ts            The basic strokes and stroke-order rules on the Writing page
     speech.ts                    Text-to-speech with a Chinese voice
     review.ts                    Spaced repetition: grading a word, its next due date, stages
     practiceLog.ts               Answers per day, drill type and tone pair
@@ -156,6 +165,7 @@ src/
     DefinitionText.tsx           Renders a definition with its cross-references
     practice/                    The Practice page, review and drill sessions, questions, tone-pair grid,
                                  and the Progress page with its charts
+    writing/                     Tappable characters, the stroke-by-stroke window and the Writing page
 tests/                           Automated tests, run with npm test
 LICENSES/                        License texts for the data files
 firebase.json, .firebaserc       Firebase setup: hosting, and the emulators' demo-dushu project

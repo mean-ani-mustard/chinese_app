@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import Characters from '../writing/Characters.tsx'
 import { rich, useI18n } from '../../i18n/context.ts'
 import type { MessageKey } from '../../i18n/i18n.ts'
 import { cx } from '../../lib/classNames.ts'
@@ -286,8 +287,8 @@ function Comparison({ rows }: { rows: ComparisonRow[] }) {
     <ul className={styles.comparison}>
       {rows.map((row) => (
         <li key={row.text} className={cx(styles.compareRow, row.isAnswer && styles.compareAnswer)}>
-          <span className={styles.compareText} lang="zh">
-            {row.text}
+          <span className={styles.compareText}>
+            <Characters text={row.text} />
           </span>
           <span className={styles.compareDetails}>
             <span className={styles.comparePinyin}>{row.pinyin}</span> {row.meaning}

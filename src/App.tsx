@@ -7,6 +7,8 @@ import PracticeView from './components/practice/PracticeView.tsx'
 import ReaderView from './components/ReaderView.tsx'
 import SavedWordsView from './components/SavedWordsView.tsx'
 import type { ReviewAnswer } from './components/practice/ReviewSession.tsx'
+import CharacterDialog from './components/writing/CharacterDialog.tsx'
+import { ShowCharacterContext } from './components/writing/context.ts'
 import { useAccount } from './hooks/useAccount.ts'
 import { useCloudCollection, useCloudField, useCloudRecord } from './hooks/useCloudData.ts'
 import { useNow } from './hooks/useNow.ts'
@@ -96,6 +98,8 @@ export default function App() {
   const [moved, setMoved] = useState<{ texts: number; words: number } | null>(null)
   const [moveError, setMoveError] = useState('')
   const [accountOpen, setAccountOpen] = useState(false)
+  // The character whose writing is being shown.
+  const [shownCharacter, setShownCharacter] = useState<string | null>(null)
   const reportSyncError = useCallback((message: string) => setSyncError(message), [])
 
   // Signed out, everything lives in this browser; signed in, it lives in the account.
@@ -517,7 +521,10 @@ export default function App() {
             )}
           </div>
         )}
-        <main className={styles.main}>{content}</main>
+        <ShowCharacterContext.Provider value={setShownCharacter}>
+          <main className={styles.main}>{content}</main>
+          <CharacterDialog character={shownCharacter} dictionary={dictionary} onClose={() => setShownCharacter(null)} />
+        </ShowCharacterContext.Provider>
         <AccountDialog
           open={accountOpen}
           state={account.state}
@@ -531,7 +538,9 @@ export default function App() {
           <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. {t('footer.frequencies')}{' '}
           <a href="https://github.com/fxsjy/jieba">jieba</a>, MIT. {t('footer.characters')}{' '}
           <a href="https://github.com/skishore/makemeahanzi">Make Me a Hanzi</a>,{' '}
-          <a href="https://www.gnu.org/licenses/lgpl-3.0.html">LGPL 3.0</a>.
+          <a href="https://www.gnu.org/licenses/lgpl-3.0.html">LGPL 3.0</a>. {t('footer.strokes')}{' '}
+          <a href="https://github.com/chanind/hanzi-writer-data">Hanzi Writer</a>,{' '}
+          <a href={`${import.meta.env.BASE_URL}strokes/LICENSE.txt`}>Arphic Public License</a>.
         </footer>
       </div>
     </I18nContext.Provider>

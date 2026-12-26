@@ -1,6 +1,7 @@
 import { Fragment, useState, type FormEvent } from 'react'
 import DefinitionText from './DefinitionText.tsx'
 import FolderChips from './FolderChips.tsx'
+import Characters from './writing/Characters.tsx'
 import { useI18n } from '../i18n/context.ts'
 import { usageLabel } from '../i18n/i18n.ts'
 import { entryForReading, sharedOtherForm, type DictEntry, type Dictionary } from '../lib/dictionary.ts'
@@ -263,8 +264,8 @@ function SavedWordRow({
   return (
     <li className={styles.row}>
       <div className={styles.head}>
-        <span className={styles.word} lang="zh">
-          {saved.word}
+        <span className={styles.word}>
+          <Characters text={saved.word} />
         </span>
         {other && (
           <span className={styles.other} lang="zh">

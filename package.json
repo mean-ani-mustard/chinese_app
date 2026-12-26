@@ -12,11 +12,13 @@
     "dict": "node scripts/build-dictionary.mjs",
     "frequency": "node scripts/build-frequency.mjs",
     "characters": "node scripts/build-characters.mjs",
+    "strokes": "node scripts/build-strokes.mjs",
     "emulators": "firebase emulators:start --import=emulator-data --export-on-exit",
     "deploy": "firebase deploy --only hosting,firestore --project production"
   },
   "dependencies": {
     "firebase": "^13.4.0",
+    "hanzi-writer": "^3.7.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "ts-fsrs": "6.0.0"

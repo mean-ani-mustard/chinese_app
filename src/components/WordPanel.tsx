@@ -1,6 +1,7 @@
 import { Fragment, type Ref } from 'react'
 import DefinitionText from './DefinitionText.tsx'
 import FolderChips from './FolderChips.tsx'
+import Characters from './writing/Characters.tsx'
 import { useI18n } from '../i18n/context.ts'
 import { usageLabel } from '../i18n/i18n.ts'
 import { cx } from '../lib/classNames.ts'
@@ -52,8 +53,12 @@ export default function WordPanel({
     <section ref={ref} className={styles.panel} aria-label={t('panel.label', { word })}>
       <div className={styles.header}>
         <h2 className={styles.headword} lang="zh">
-          {word}
-          {sharedForm && <span className={styles.otherForm}>{sharedForm}</span>}
+          <Characters text={word} />
+          {sharedForm && (
+            <span className={styles.otherForm}>
+              <Characters text={sharedForm} />
+            </span>
+          )}
         </h2>
         <div className={styles.actions}>
           <button type="button" className={cx('btn', isSaved ? 'btn-saved' : 'btn-accent')} onClick={onToggleSaved}>
@@ -105,6 +110,7 @@ export default function WordPanel({
         ))
       )}
 
+      <p className={styles.writingHint}>{t('writing.tapHint')}</p>
       <p className={styles.keyHint}>{t('panel.keyHint')}</p>
     </section>
   )
