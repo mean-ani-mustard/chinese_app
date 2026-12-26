@@ -144,7 +144,8 @@ export const ka: Record<MessageKey, Message> = {
   'account.forgot': 'დაგავიწყდა პაროლი?',
   'account.enterEmailPassword': 'შეიყვანე ელფოსტა და პაროლი.',
   'account.enterEmailFirst': 'ჯერ შეიყვანე ელფოსტა, შემდეგ აირჩიე „დაგავიწყდა პაროლი?“.',
-  'account.resetSent':
+  'account.resetSent': 'თუ ამ ელფოსტით ანგარიში არსებობს, აღდგენის ბმული უკვე გზაშია.',
+  'account.resetSentDev':
     'თუ ამ ელფოსტით ანგარიში არსებობს, აღდგენის ბმული უკვე გზაშია. დეველოპმენტისას ბმული ემულატორის ტერმინალში ჩანს.',
   'account.devNote':
     'დეველოპმენტი: ანგარიშები და მონაცემები ლოკალურ Firebase ემულატორშია. გაუშვი ბრძანებით {command}; მისი პანელი მისამართზეა 127.0.0.1:4000.',
@@ -163,7 +164,8 @@ export const ka: Record<MessageKey, Message> = {
   'account.error.invalidEmail': 'ელფოსტის მისამართი არასწორი ჩანს.',
   'account.error.weakPassword': 'პაროლი მინიმუმ 6 სიმბოლოსგან უნდა შედგებოდეს.',
   'account.error.popupBlocked': 'ბრაუზერმა Google-ით შესვლის ფანჯარა დაბლოკა. ამ საიტისთვის ამომხტარი ფანჯრები დაუშვი და კიდევ სცადე.',
-  'account.error.network': 'შესვლის სერვისთან დაკავშირება ვერ ხერხდება. დეველოპმენტისას გაუშვი ბრძანებით npm run emulators.',
+  'account.error.network': 'შესვლის სერვისთან დაკავშირება ვერ ხერხდება. შეამოწმე ინტერნეტკავშირი და კიდევ სცადე.',
+  'account.error.networkDev': 'შესვლის სერვისთან დაკავშირება ვერ ხერხდება. დეველოპმენტისას გაუშვი ბრძანებით npm run emulators.',
   'account.error.tooMany': 'ძალიან ბევრი მცდელობა. ცოტა ხანს მოიცადე და კიდევ სცადე.',
   'account.error.generic': 'რაღაც შეცდომა მოხდა. კიდევ სცადე.',
 

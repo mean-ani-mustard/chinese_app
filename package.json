@@ -12,7 +12,8 @@
     "dict": "node scripts/build-dictionary.mjs",
     "frequency": "node scripts/build-frequency.mjs",
     "characters": "node scripts/build-characters.mjs",
-    "emulators": "firebase emulators:start --import=emulator-data --export-on-exit"
+    "emulators": "firebase emulators:start --import=emulator-data --export-on-exit",
+    "deploy": "firebase deploy --only hosting,firestore --project production"
   },
   "dependencies": {
     "firebase": "^13.4.0",

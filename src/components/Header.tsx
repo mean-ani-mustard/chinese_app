@@ -2,6 +2,7 @@ import Avatar from './Avatar.tsx'
 import type { AccountState } from '../hooks/useAccount.ts'
 import { useI18n } from '../i18n/context.ts'
 import { LANGUAGES, type Language, type MessageKey } from '../i18n/i18n.ts'
+import { accountsAvailable } from '../lib/firebaseConfig.ts'
 import type { View } from '../types.ts'
 import styles from './Header.module.css'
 
@@ -91,14 +92,16 @@ export default function Header({
               </span>
             </button>
           ) : (
-            <button
-              type="button"
-              className={styles.signIn}
-              disabled={account.status === 'loading'}
-              onClick={onOpenAccount}
-            >
-              {account.status === 'loading' ? t('account.signingIn') : t('account.signIn')}
-            </button>
+            accountsAvailable && (
+              <button
+                type="button"
+                className={styles.signIn}
+                disabled={account.status === 'loading'}
+                onClick={onOpenAccount}
+              >
+                {account.status === 'loading' ? t('account.signingIn') : t('account.signIn')}
+              </button>
+            )
           )}
         </div>
       </div>

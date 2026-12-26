@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type * as Cloud from '../lib/firebase.ts'
+import { accountsAvailable } from '../lib/firebaseConfig.ts'
 
 export type CloudApi = typeof Cloud
 export type AccountUser = Cloud.AccountUser
@@ -13,6 +14,7 @@ export type AccountState =
 const SESSION_FLAG = 'dushu.signedIn'
 
 function hadSession(): boolean {
+  if (!accountsAvailable) return false
   try {
     return localStorage.getItem(SESSION_FLAG) === '1'
   } catch {

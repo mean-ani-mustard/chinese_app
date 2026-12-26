@@ -1,6 +1,6 @@
 # 读书
 
-A reader for advanced Chinese learners. Paste any Chinese text, tap a word to see its pinyin,
+A reader for Chinese learners. Paste any Chinese text, tap a word to see its pinyin,
 definitions and usage labels (idiom, literary, colloquial, bound form…), and save words together
 with the sentence you found them in. Works with simplified and traditional characters.
 
@@ -25,8 +25,8 @@ You can use it without an account: the dictionary and other data are static file
 words and settings are stored in the browser's IndexedDB. Signing in (Google, or email and password)
 keeps texts, words, folders, reviews and practice history in your account instead, synced live
 across devices.
-Whatever was saved on the device moves into the account at sign-in. Accounts run on Firebase; for
-now only on the local Firebase emulators, and nothing is deployed.
+Whatever was saved on the device moves into the account at sign-in. Accounts run on Firebase: `npm run dev`
+always uses the local Firebase emulators, and the built site uses the project in `.env.production`.
 
 ## Running it
 
@@ -54,9 +54,34 @@ shows the accounts and the stored data. Data is saved to `emulator-data/` when t
 | `npm test` | Run the automated tests (Node's built-in test runner) |
 | `npm run build` | Type-check and build the production site into `dist/` |
 | `npm run lint` | Run the linter (oxlint) |
+| `npm run deploy` | Build the site and put it online, with the database rules |
 | `npm run dict -- <cedict file> public/cedict.json` | Rebuild the dictionary from CC-CEDICT |
 | `npm run frequency -- <jieba dict.txt> public/cedict.json public/word-frequency.json` | Rebuild word frequencies |
 | `npm run characters -- <dictionary.txt> public/characters.json` | Rebuild the character parts |
+
+## Putting it online
+
+The site runs on Firebase Hosting, next to its accounts and data. Once, to set it up:
+
+1. In the [Firebase console](https://console.firebase.google.com), create a project. The free Spark plan
+   is enough, and it can't run up a bill.
+2. Under Authentication → Sign-in method, turn on Google and Email/Password.
+3. Under Firestore Database, create a database in production mode. Its location can't be changed later.
+4. Under Project settings → Your apps, add a web app, and copy the values it shows into a file called
+   `.env.production`:
+
+   ```
+   VITE_FIREBASE_API_KEY=
+   VITE_FIREBASE_AUTH_DOMAIN=
+   VITE_FIREBASE_PROJECT_ID=
+   VITE_FIREBASE_APP_ID=
+   ```
+
+   These aren't secret (every visitor's browser gets them), so the file can be committed.
+5. Add the project ID to `.firebaserc`, next to `default`: `"production": "your-project-id"`.
+6. Sign in with `npx firebase login`.
+
+Then, every time: `npm run deploy`. It stops if `.env.production` is incomplete or names a different project.
 
 ## Data sources and licenses
 
@@ -86,7 +111,8 @@ Download the source file, then run the matching command from the table above:
 ## How the code is organized
 
 ```
-scripts/                         Turn each downloaded data file into a compact JSON file in public/
+scripts/                         Turn each downloaded data file into a compact JSON file in public/, and check
+                                 the setup before a deploy
 src/
   main.tsx                       Entry point: mounts <App /> into index.html
   App.tsx                        App state: texts, saved words, folders, practice history, settings, current view
@@ -105,6 +131,7 @@ src/
     useNow.ts                    The current time, refreshed every minute, for due counts
   lib/
     storage.ts                   A tiny key-value store on IndexedDB
+    firebaseConfig.ts            Which Firebase project accounts use: local emulators or the real one
     firebase.ts                  Everything that talks to Firebase: sign-in, sync, moving device data
     dictionary.ts                Loads the dictionary, indexes both scripts, orders readings
     segment.ts                   Splits text into words (most-probable split using word frequencies)
@@ -131,6 +158,6 @@ src/
                                  and the Progress page with its charts
 tests/                           Automated tests, run with npm test
 LICENSES/                        License texts for the data files
-firebase.json, .firebaserc       Firebase emulator setup for the demo-dushu project
+firebase.json, .firebaserc       Firebase setup: hosting, and the emulators' demo-dushu project
 firestore.rules                  Security rules: each account can only read and write its own data
 ```

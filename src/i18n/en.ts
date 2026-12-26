@@ -143,7 +143,9 @@ export const en = {
   'account.forgot': 'Forgot password?',
   'account.enterEmailPassword': 'Enter your email and a password.',
   'account.enterEmailFirst': 'Enter your email first, then choose Forgot password.',
-  'account.resetSent':
+  // The …Dev messages show only while developing, on the local emulators.
+  'account.resetSent': 'If there is an account for this email, a reset link is on its way.',
+  'account.resetSentDev':
     'If there is an account for this email, a reset link is on its way. In development, the link appears in the emulator’s terminal output.',
   'account.devNote': 'Development: accounts and data live in the local Firebase emulator. Start it with {command}; its dashboard is at 127.0.0.1:4000.',
   'account.title': 'Your account',
@@ -160,7 +162,8 @@ export const en = {
   'account.error.invalidEmail': "That email address doesn't look right.",
   'account.error.weakPassword': 'Use a password with at least 6 characters.',
   'account.error.popupBlocked': 'The browser blocked the Google sign-in window. Allow pop-ups for this site and try again.',
-  'account.error.network': "Can't reach the sign-in service. In development, start it with npm run emulators.",
+  'account.error.network': "Can't reach the sign-in service. Check your internet connection and try again.",
+  'account.error.networkDev': "Can't reach the sign-in service. In development, start it with npm run emulators.",
   'account.error.tooMany': 'Too many attempts. Wait a moment and try again.',
   'account.error.generic': 'Something went wrong. Try again.',
 

@@ -3,6 +3,7 @@ import Avatar from './Avatar.tsx'
 import type { AccountState, AccountUser, CloudApi } from '../hooks/useAccount.ts'
 import { rich, useI18n } from '../i18n/context.ts'
 import type { I18n } from '../i18n/i18n.ts'
+import { usesEmulators } from '../lib/firebaseConfig.ts'
 import styles from './AccountDialog.module.css'
 
 interface AccountDialogProps {
@@ -33,7 +34,7 @@ function friendlyError(error: unknown, { t }: I18n): string {
     case 'auth/popup-blocked':
       return t('account.error.popupBlocked')
     case 'auth/network-request-failed':
-      return t('account.error.network')
+      return t(usesEmulators ? 'account.error.networkDev' : 'account.error.network')
     case 'auth/too-many-requests':
       return t('account.error.tooMany')
     default:
@@ -97,7 +98,9 @@ export default function AccountDialog({ open, state, connect, onUserUpdated, onC
           ) : (
             <SignIn connect={connect} onUserUpdated={onUserUpdated} onSignedIn={onClose} />
           )}
-          <p className={styles.devNote}>{rich(i18n, 'account.devNote', { command: <code>npm run emulators</code> })}</p>
+          {usesEmulators && (
+            <p className={styles.devNote}>{rich(i18n, 'account.devNote', { command: <code>npm run emulators</code> })}</p>
+          )}
         </div>
       )}
     </dialog>
@@ -142,7 +145,7 @@ function SignIn({ connect, onUserUpdated, onSignedIn }: SignInProps) {
     }
     run(async (cloud) => {
       await cloud.resetPassword(email.trim())
-      setInfo(t('account.resetSent'))
+      setInfo(t(usesEmulators ? 'account.resetSentDev' : 'account.resetSent'))
     })
   }
 
